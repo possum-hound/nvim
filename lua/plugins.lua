@@ -101,7 +101,8 @@ require("lazy").setup({
 			--   If not available, we use `mini` as the fallback
 			"rcarriga/nvim-notify",
         },
-		},
+		
+    },
 	},
     --CoPilot
     "github/CoPilot.vim",
@@ -109,20 +110,32 @@ require("lazy").setup({
 	"tpope/vim-fugitive",
 	-- Git decorations
     --Debug adapter protocol
+    {
     "mfussenegger/nvim-dap",
+
+		config = function()
+			require("config.nvim-dap-python")
+		end,
+    },
+
     -- potion language support
     "possum-hound/potion",
     --notifications manager
     "rcarriga/nvim-notify",
-    {
         "mfussenegger/nvim-dap-python",
-        config = function()
-            require("dap-python").setup("~/.virtualenvs/debugpy/bin/python")
-            require("dap-python").test_runner = "pytest"
-            end,
-    },
     --Debug adapter ui
-    { "rcarriga/nvim-dap-ui", dependencies = {"mfussenegger/nvim-dap", "nvim-neotest/nvim-nio"} },
+    { "rcarriga/nvim-dap-ui",
+        dependencies = {
+            "mfussenegger/nvim-dap",
+            "nvim-neotest/nvim-nio",
+        },
+        config = function()
+            require("lazydev").setup({
+                library = {"nvim-dap-ui"},
+            require("config.nvim-dap-ui")
+            })
+        end,
+    },
 	{
 		"lewis6991/gitsigns.nvim",
 		config = function()
@@ -221,42 +234,7 @@ require("lazy").setup({
 			require("leap").create_default_mappings()
 		end,
 	},
-	-- Make surrounding easier
-	-- ------------------------------------------------------------------
-	-- Old text                    Command         New text
-	-- ------------------------------------------------------------------
-	-- surr*ound_words             gziw)           (surround_words)
-	-- *make strings               gz$"            "make strings"
-	-- [delete ar*ound me!]        gzd]            delete around me!
-	-- remove <b>HTML t*ags</b>    gzdt            remove HTML tags
-	-- 'change quot*es'            gzc'"           "change quotes"
-	-- delete(functi*on calls)     gzcf            function calls
-	-- ------------------------------------------------------------------
-	{
-		"kylechui/nvim-surround",
-		version = "*", -- Use for stability; omit to use `main` branch for the latest features
-		-- You can use the VeryLazy event for things that can
-		-- load later and are not important for the initial UI
-		event = "VeryLazy",
-		config = function()
-			require("nvim-surround").setup({
-				-- To solve the conflicts with leap.nvim
-				-- See: https://github.com/ggandor/leap.nvim/discussions/59
-				keymaps = {
-					insert = "<C-g>z",
-					insert_line = "gC-ggZ",
-					normal = "gz",
-					normal_cur = "gZ",
-					normal_line = "gzgz",
-					normal_cur_line = "gZgZ",
-					visual = "gz",
-					visual_line = "gZ",
-					delete = "gzd",
-					change = "gzc",
-				},
-			})
-		end,
-	},
+	
 	-- Better terminal integration
 	{
 		"akinsho/toggleterm.nvim",
@@ -303,7 +281,7 @@ require("lazy").setup({
 		keys = {
 			{
 				"<leader>xx",
-				"<cmd>Trouble diagnostics toggle<cr>",
+			"<cmd>Trouble diagnostics toggle<cr>",
 				desc = "Diagnostics (Trouble)",
 			},
 			{
@@ -350,7 +328,19 @@ config = function()
         dependencies = {
             "nvim-treesitter/nvim-treesitter",
             "nvim-tree/nvim-web-devicons"
-        }
-    }
+        },
+    },
+  {
+    "folke/lazydev.nvim",
+    ft = "lua", -- only load on lua files
+    opts = {
+      library = {
+        -- See the configuration section for more details
+        -- Load luvit types when the `vim.uv` word is found
+        { path = "${3rd}/luv/library", words = { "vim%.uv" } },
+      },
+    },
+  },
+  -- { "folke/neodev.nvim", enabled = false }, -- make sure to uninstall or disable neodev.nvim
 
- })
+})
