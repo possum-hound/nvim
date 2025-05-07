@@ -44,7 +44,7 @@ require("lazy").setup({
 		dependencies = {
 			"williamboman/mason.nvim",
 			"nvimtools/none-ls.nvim",
-		},
+
 		config = function()
 			-- Note:
 			--     the default search path for `require` is ~/.config/nvim/lua
@@ -60,7 +60,7 @@ require("lazy").setup({
 	},
 	-- Auto-completion engine
 	{
-		"hrsh7th/nvim-cmp",
+    		"hrsh7th/nvim-cmp",
 		dependencies = {
 			"lspkind.nvim",
 			"hrsh7th/cmp-nvim-lsp", -- lsp auto-completion
@@ -80,6 +80,8 @@ require("lazy").setup({
 	},
 	-- Colorscheme
 	"tanvirtin/monokai.nvim",
+    -- Mypy
+    'integralist/vim-mypy',
 	-- Better UI
 	-- Run `:checkhealth noice` to check for common issues
 	{
@@ -114,7 +116,7 @@ require("lazy").setup({
     "mfussenegger/nvim-dap",
 
 		config = function()
-			require("config.nvim-dap-python")
+			require("config.nvim-dap")
 		end,
     },
 
@@ -122,7 +124,7 @@ require("lazy").setup({
     "possum-hound/potion",
     --notifications manager
     "rcarriga/nvim-notify",
-        "mfussenegger/nvim-dap-python",
+    "mfussenegger/nvim-dap-python",
     --Debug adapter ui
     { "rcarriga/nvim-dap-ui",
         dependencies = {
@@ -342,5 +344,5 @@ config = function()
     },
   },
   -- { "folke/neodev.nvim", enabled = false }, -- make sure to uninstall or disable neodev.nvim
-
+}
 })

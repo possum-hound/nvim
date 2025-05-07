@@ -21,7 +21,6 @@ require("mason-lspconfig").setup({
 --     - the settings table is sent to the LSP.
 --     - on_attach: a lua callback function to run after LSP attaches to a given buffer.
 local lspconfig = require("lspconfig")
-
 -- Customized on_attach function.
 -- See `:help vim.diagnostic.*` for documentation on any of the below functions.
 local opts = { noremap = true, silent = true }
@@ -111,7 +110,11 @@ lspconfig.bashls.setup({})
 
 lspconfig.rust_analyzer.setup({
 	-- source: https://rust-analyzer.github.io/manual.html#nvim-lsp
-	on_attach = on_attach,
+    on_attach = on_attach,
+    checkOnSave = true,
+    formatOnSave = true,
+    
+    
 })
 
 lspconfig.clangd.setup({

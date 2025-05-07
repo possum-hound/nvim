@@ -1,5 +1,6 @@
 -- In your init.lua or a separate debug.lua file
 local dap = require('dap')
+local dapui =require('dapui')
 
 -- Configure Python adapter
 dap.adapters.python = {
@@ -25,18 +26,69 @@ dap.configurations.python = {
   }
 }
 
-dap.adapters.codelldb = {
-  type = 'server',
-  port = "${port}",
-  executable = {
-    command = '/home/tim/.vim/bundle/vimspector/gadgets/linux/download/CodeLLDB/v1.11.0/root/extension/adapter/codelldb',
-    args = {"--port", "${port}"},
+
+dap.adapters.bashdb = {
+  type = 'executable';
+  command = vim.fn.stdpath("data") .. '/mason/packages/bash-debug-adapter/bash-debug-adapter';
+  name = 'bashdb';
+}
+
+dap.configurations.sh = {
+  {
+    type = 'bashdb';
+    request = 'launch';
+    name = "Launch file";
+    showDebugOutput = true;
+    pathBash = 'bash';
+    pathBashdb = vim.fn.stdpath("data") .. '/mason/packages/bash-debug-adapter/extension/bashdb_dir/bashdb';
+    pathCat = 'cat';
+    pathMkfifo = 'mkfifo';
+    pathPkill = 'pkill';
+    program = '${file}';
+    cwd = '${workspaceFolder}';
+    args = {};
   }
 }
 
-dap.configurations.c = {
+-- Perl configuration
+dap.adapters.perldb = {
+  type = 'executable';
+  command = 'perl';
+  args = { 'perl-debug-adapter' }
+}
+
+dap.configurations.perl = {
   {
-    name = "Launch file",
+    type = 'perldb';
+    request = 'launch';
+    name = 'Launch Perl';
+    program = '${file}';
+    cwd = '${workspaceFolder}';
+    stopOnEntry = true;
+    sourceMap = {
+      ["/remote/path"] = "${workspaceFolder}"
+    };
+    debugOptions = {
+      "RunInTerminal",
+      "DebugSourceMap",
+      "ShowExceptionDetails"
+    };
+  }
+}
+
+dap.adapters.codelldb = {
+    type = 'server',
+    port = "${port}",
+    executable = {
+        command = '/home/tim/.local/share/nvim/mason/bin/codelldb',
+    args = {"--port", "${port}"},
+    }
+}
+
+
+dap.configurations.cpp = {
+  {
+    name = "Launch",
     type = "codelldb",
     request = "launch",
     program = function()
@@ -44,8 +96,32 @@ dap.configurations.c = {
     end,
     cwd = '${workspaceFolder}',
     stopOnEntry = false,
+    args = {},
+
+    -- For pretty printing
+    setupCommands = {
+      {
+        text = "-enable-pretty-printing",
+        description = "Enable pretty-printing for gdb",
+        ignoreFailures = false,
+      },
+    },
   },
 }
+-- For C, use the same configuration as C++
+dap.configurations.c = dap.configurations.cpp
+dap.configurations.rust = dap.configurations.cpp
+
+-- Automatically open/close DAP UI
+dap.listeners.after.event_initialized["dapui_config"] = function()
+    dapui.open()
+end
+dap.listeners.before.event_terminated["dapui_config"] = function()
+    dapui.close()
+end
+dap.listeners.before.event_exited["dapui_config"] = function()
+    dapui.close()
+end
 
 vim.keymap.set('n', '<F5>', function() dap.continue() end)
 vim.keymap.set('n', '<F10>', function() dap.step_over() end)
