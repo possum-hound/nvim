@@ -44,7 +44,7 @@ require("lazy").setup({
 		dependencies = {
 			"williamboman/mason.nvim",
 			"nvimtools/none-ls.nvim",
-
+        },
 		config = function()
 			-- Note:
 			--     the default search path for `require` is ~/.config/nvim/lua
@@ -68,10 +68,34 @@ require("lazy").setup({
 			"hrsh7th/cmp-path", -- path auto-completion
 			"hrsh7th/cmp-cmdline", -- cmdline auto-completion
 		},
+        config = function()
+            require("config.nvim-cmp")
+        end,
+    },
+
+
+    -- potion language support
+    "possum-hound/potion",
+    --notifications manager
+    "rcarriga/nvim-notify",
+    "mfussenegger/nvim-dap-python",
+    --Debug adapter ui
+    { "rcarriga/nvim-dap-ui",
+        dependencies = {
+            "mfussenegger/nvim-dap",
+            "nvim-neotest/nvim-nio",
+        },
+        config = function()
+            require("lazydev").setup({
+                library = {"nvim-dap-ui"},
+            require("config.nvim-dap-ui")
+            })
+        end,
+    },
 		config = function()
 			require("config.nvim-cmp")
 		end,
-	},
+
 	-- Code snippet engine
 	{
 		"L3MON4D3/LuaSnip",
@@ -94,6 +118,7 @@ require("lazy").setup({
                   ["vim.lsp.util.stylize_markdown"] = true,
                   ["cmp.entry.get_documentation"] = true,
                 },
+            }
 		},
 		dependencies = {
 			-- If you lazy-load any plugin below, make sure to add proper `module="..."` entries
@@ -102,42 +127,20 @@ require("lazy").setup({
 			--   `nvim-notify` is only needed, if you want to use the notification view.
 			--   If not available, we use `mini` as the fallback
 			"rcarriga/nvim-notify",
-        },
+            },
 		
-    },
-	},
+        },
+
+
     --CoPilot
     "github/CoPilot.vim",
 	-- Git integration
 	"tpope/vim-fugitive",
 	-- Git decorations
     --Debug adapter protocol
-    {
-    "mfussenegger/nvim-dap",
+    --sqls.nvim
+-- PostgreSQL Host Switcher - add this to your lazy.nvim plugin config
 
-		config = function()
-			require("config.nvim-dap")
-		end,
-    },
-
-    -- potion language support
-    "possum-hound/potion",
-    --notifications manager
-    "rcarriga/nvim-notify",
-    "mfussenegger/nvim-dap-python",
-    --Debug adapter ui
-    { "rcarriga/nvim-dap-ui",
-        dependencies = {
-            "mfussenegger/nvim-dap",
-            "nvim-neotest/nvim-nio",
-        },
-        config = function()
-            require("lazydev").setup({
-                library = {"nvim-dap-ui"},
-            require("config.nvim-dap-ui")
-            })
-        end,
-    },
 	{
 		"lewis6991/gitsigns.nvim",
 		config = function()
@@ -340,9 +343,34 @@ config = function()
         -- See the configuration section for more details
         -- Load luvit types when the `vim.uv` word is found
         { path = "${3rd}/luv/library", words = { "vim%.uv" } },
-      },
+            },
+        },
     },
-  },
-  -- { "folke/neodev.nvim", enabled = false }, -- make sure to uninstall or disable neodev.nvim
-}
+    
+    -- PostgreSQL Host Switcher - add this to your lazy.nvim plugin config
+
+{
+  "mzarnitsa/psql",
+  ft = "sql",
+  cmd = {"PSQL", "PSQLEcecute"},
+  config = function()
+    require("psql").setup({
+        database_name       = 'dvdrental',
+        execute_line        = '<leader>q',
+        execute_selection   = '<leader>q',
+        execute_paragraph   = '<leader>r',
+
+        close_latest_result = '<leader>w',
+        close_all_results   = '<leader>W',
+        })
+    end,
+},
+    
+vim.api.nvim_create_user_command('PSQLSwitchDB', function(opts)
+        require('psql').setup({
+            database_name = opts.args
+  })
+end, { nargs = 1 })
+    -- Store current configuration
+    
 })
