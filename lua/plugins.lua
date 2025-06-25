@@ -350,27 +350,63 @@ config = function()
     -- PostgreSQL Host Switcher - add this to your lazy.nvim plugin config
 
 {
-  "mzarnitsa/psql",
-  ft = "sql",
-  cmd = {"PSQL", "PSQLEcecute"},
+  "nanotee/sqls.nvim",
+  ft = { "sql" }, -- Load only for SQL files
+  dependencies = {
+    "neovim/nvim-lspconfig",
+  },
   config = function()
-    require("psql").setup({
-        database_name       = 'dvdrental',
-        execute_line        = '<leader>q',
-        execute_selection   = '<leader>q',
-        execute_paragraph   = '<leader>r',
-
-        close_latest_result = '<leader>w',
-        close_all_results   = '<leader>W',
-        })
-    end,
-},
-    
-vim.api.nvim_create_user_command('PSQLSwitchDB', function(opts)
-        require('psql').setup({
-            database_name = opts.args
-  })
-end, { nargs = 1 })
-    -- Store current configuration
-    
+    require('lspconfig').sqls.setup{
+      on_attach = function(client, bufnr)
+        require('sqls').on_attach(client, bufnr)
+        
+        -- Optional: Add keybindings
+        local opts = { noremap = true, silent = true, buffer = bufnr }
+        vim.keymap.set('n', '<leader>se', '<cmd>SqlsExecuteQuery<CR>', opts)
+        vim.keymap.set('v', '<leader>se', '<cmd>SqlsExecuteQuery<CR>', opts)
+        vim.keymap.set('n', '<leader>sv', '<cmd>SqlsExecuteQueryVertical<CR>', opts)
+        vim.keymap.set('n', '<leader>sd', '<cmd>SqlsShowDatabases<CR>', opts)
+        vim.keymap.set('n', '<leader>st', '<cmd>SqlsShowTables<CR>', opts)
+        vim.keymap.set('n', '<leader>sc', '<cmd>SqlsShowConnections<CR>', opts)
+        vim.keymap.set('n', '<leader>ss', '<cmd>SqlsShowSchemas<CR>', opts)
+        vim.keymap.set('n', '<leader>sw', '<cmd>SqlsSwitchConnection<CR>', opts)
+        vim.keymap.set('n', '<C-M>',  'vip:SqlsExecuteQuery<CR>',opts)
+        
+      end,
+      settings = {
+        sqls = {
+          connections = {
+            -- PostgreSQL connection
+            {
+              driver = 'postgresql',
+              dataSourceName = 'host=100.77.251.137 port=5434 user=tim password=REDACTED dbname=dvdrental sslmode=disable',
+            },
+            {
+              driver = 'postgresql',
+              dataSourceName = 'host=100.77.251.137 port=5433 user=tim password=REDACTED dbname=dvdrental sslmode=disable',
+            },
+            {
+              driver = 'postgresql',
+              dataSourceName = 'host=localhost port=5432 user=tim password=REDACTED dbname=postgres sslmode=disable',
+            },
+            -- MySQL connection
+            {
+              driver = 'mysql',
+              dataSourceName = 'tim:REDACTED@tcp(synology:3306)/sakila',
+            },
+            -- You can add more connections as needed
+            -- {
+            --   driver = 'postgresql',
+            --   dataSourceName = 'postgres://prod_user:prod_pass@prod-server:5432/prod_db?sslmode=require',
+            -- },
+            -- {
+            --   driver = 'mysql',
+            --   dataSourceName = 'prod_user:prod_pass@tcp(prod-server:3306)/prod_db',
+            -- },
+          },
+        },
+      },
+    }
+  end,
+}
 })
