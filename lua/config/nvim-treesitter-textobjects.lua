@@ -1,72 +1,68 @@
-local is_ok, configs = pcall(require, "nvim-treesitter.configs")
+-- nvim-treesitter-textobjects `main` branch: setup() only takes options;
+-- keymaps are defined here with vim.keymap.set.
+local is_ok, textobjects = pcall(require, "nvim-treesitter-textobjects")
 if not is_ok then
 	return
 end
 
-configs.setup({
-	textobjects = {
-		select = {
-			enable = true,
+-- The built-in python and rust ftplugins define buffer-local ]] [[ ]m [m ...
+-- maps that would shadow the ones below.
+vim.g.no_python_maps = true
+vim.g.no_rust_maps = true
 
-			-- Automatically jump forward to textobj, similar to targets.vim
-			lookahead = true,
-
-			keymaps = {
-				-- outer: outer part
-				-- inner: inner part
-				["af"] = "@function.outer",
-				["if"] = "@function.inner",
-				["ac"] = "@class.outer",
-				["ic"] = "@class.inner",
-				["al"] = "@loop.outer",
-				["il"] = "@loop.inner",
-			},
-			-- If you set this to `true` (default is `false`) then any textobject is
-			-- extended to include preceding or succeeding whitespace. Succeeding
-			-- whitespace has priority in order to act similarly to eg the built-in
-			-- `ap`.
-			--
-			-- Can also be a function which gets passed a table with the keys
-			-- * query_string: eg '@function.inner'
-			-- * selection_mode: eg 'v'
-			-- and should return true or false
-			include_surrounding_whitespace = true,
-		},
+textobjects.setup({
+	select = {
+		-- Automatically jump forward to textobj, similar to targets.vim
+		lookahead = true,
+		-- Extend a textobject to include preceding or succeeding whitespace,
+		-- like the built-in `ap`.
+		include_surrounding_whitespace = true,
 	},
 	move = {
-		enable = true,
 		set_jumps = true, -- whether to set jumps in the jumplist
-		goto_next_start = {
-			["]m"] = "@function.outer",
-			["]]"] = { query = "@class.outer", desc = "Next class start" },
-			--
-			-- You can use regex matching (i.e. lua pattern) and/or pass a list in a "query" key to group multiple queries.
-			["]o"] = "@loop.*", -- that is, ["]o"] = { query = { "@loop.inner", "@loop.outer" } }
-
-			-- You can pass a query group to use query from `queries/<lang>/<query_group>.scm file in your runtime path.
-			-- Below example nvim-treesitter's `locals.scm` and `folds.scm`. They also provide highlights.scm and indent.scm.
-			["]z"] = { query = "@fold", query_group = "folds", desc = "Next fold" },
-		},
-		goto_next_end = {
-			["]M"] = "@function.outer",
-			["]["] = "@class.outer",
-		},
-		goto_previous_start = {
-			["[m"] = "@function.outer",
-			["[["] = "@class.outer",
-		},
-		goto_previous_end = {
-			["[M"] = "@function.outer",
-			["[]"] = "@class.outer",
-		},
-		-- Below will go to either the start or the end, whichever is closer.
-		-- Use if you want more granular movements
-		-- Make it even more gradual by adding multiple queries and regex.
-		goto_next = {
-			["]d"] = "@conditional.outer",
-		},
-		goto_previous = {
-			["[d"] = "@conditional.outer",
-		},
 	},
 })
+
+-- Select (visual and operator-pending mode), e.g. `vaf`, `dif`, `yac`
+-- outer: outer part   inner: inner part
+local select = require("nvim-treesitter-textobjects.select")
+for keys, query in pairs({
+	af = "@function.outer",
+	["if"] = "@function.inner",
+	ac = "@class.outer",
+	ic = "@class.inner",
+	al = "@loop.outer",
+	il = "@loop.inner",
+}) do
+	vim.keymap.set({ "x", "o" }, keys, function()
+		select.select_textobject(query, "textobjects")
+	end, { desc = "Select " .. query })
+end
+
+-- Move
+local move = require("nvim-treesitter-textobjects.move")
+local function map_move(modes, keys, fn, query, group, desc)
+	vim.keymap.set(modes, keys, function()
+		move[fn](query, group or "textobjects")
+	end, { desc = desc })
+end
+local nxo = { "n", "x", "o" }
+
+map_move(nxo, "]m", "goto_next_start", "@function.outer", nil, "Next function start")
+map_move(nxo, "]]", "goto_next_start", "@class.outer", nil, "Next class start")
+map_move(nxo, "]o", "goto_next_start", { "@loop.inner", "@loop.outer" }, nil, "Next loop")
+map_move(nxo, "]z", "goto_next_start", "@fold", "folds", "Next fold")
+
+map_move(nxo, "]M", "goto_next_end", "@function.outer", nil, "Next function end")
+map_move(nxo, "][", "goto_next_end", "@class.outer", nil, "Next class end")
+
+map_move(nxo, "[m", "goto_previous_start", "@function.outer", nil, "Previous function start")
+map_move(nxo, "[[", "goto_previous_start", "@class.outer", nil, "Previous class start")
+
+map_move(nxo, "[M", "goto_previous_end", "@function.outer", nil, "Previous function end")
+map_move(nxo, "[]", "goto_previous_end", "@class.outer", nil, "Previous class end")
+
+-- Nearest conditional start or end. Visual/operator-pending only (e.g. `d]d`):
+-- in normal mode ]d / [d jump between diagnostics (see lsp.lua).
+map_move({ "x", "o" }, "]d", "goto_next", "@conditional.outer", nil, "Next conditional")
+map_move({ "x", "o" }, "[d", "goto_previous", "@conditional.outer", nil, "Previous conditional")

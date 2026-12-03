@@ -160,6 +160,95 @@ test("codelldb executable exists", function()
 	assert(vim.fn.executable(cmd) == 1, "not executable: " .. cmd)
 end)
 
+-- 8. nvim-treesitter ---------------------------------------------------------------
+io.stdout:write("treesitter\n")
+-- Opens a scratch buffer with the given filetype and reports what got enabled.
+local function open_ft(ft)
+	vim.cmd("enew")
+	vim.bo.buftype = "nofile"
+	vim.wo.foldexpr = "0" -- :enew inherits window options from the previous buffer
+	vim.bo.filetype = ft
+	local buf = vim.api.nvim_get_current_buf()
+	local state = {
+		highlight = vim.treesitter.highlighter.active[buf] ~= nil,
+		foldexpr = vim.wo.foldexpr,
+	}
+	vim.cmd("bwipeout!")
+	return state
+end
+test("parsers from the config are installed", function()
+	local installed = {}
+	for _, lang in ipairs(require("nvim-treesitter").get_installed()) do
+		installed[lang] = true
+	end
+	for _, lang in ipairs({ "c", "lua", "python", "rust", "markdown", "make", "vim" }) do
+		assert(installed[lang], "parser not installed: " .. lang)
+	end
+end)
+test("treesitter highlighting starts for lua, python, markdown", function()
+	for _, ft in ipairs({ "lua", "python", "markdown" }) do
+		assert(open_ft(ft).highlight, "no treesitter highlighting for " .. ft)
+	end
+end)
+test("c and rust stay on regex syntax highlighting", function()
+	for _, ft in ipairs({ "c", "rust" }) do
+		assert(not open_ft(ft).highlight, "treesitter highlighting should be off for " .. ft)
+	end
+end)
+test("treesitter folding is set up", function()
+	eq(open_ft("python").foldexpr, "v:lua.vim.treesitter.foldexpr()", "foldexpr")
+end)
+
+-- 9. nvim-treesitter-textobjects ----------------------------------------------------
+io.stdout:write("textobjects\n")
+local function with_python(lines, fn)
+	vim.cmd("enew")
+	vim.bo.buftype = "nofile"
+	vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
+	vim.bo.filetype = "python"
+	vim.treesitter.get_parser(0):parse()
+	local ok, err = pcall(fn)
+	vim.cmd("bwipeout!")
+	assert(ok, err)
+end
+local py = {
+	"def first():", --  1
+	"    x = 1", --       2
+	"    return x", --    3
+	"", --                4
+	"", --                5
+	"def second():", --   6
+	"    if True:", --    7
+	"        pass", --    8
+}
+test("daf deletes the function under the cursor", function()
+	with_python(py, function()
+		vim.api.nvim_win_set_cursor(0, { 2, 4 })
+		vim.cmd("silent normal daf")
+		local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+		eq(lines[1], "def second():", "first line after daf")
+	end)
+end)
+test("]m / [m move between functions", function()
+	with_python(py, function()
+		vim.api.nvim_win_set_cursor(0, { 2, 4 })
+		vim.cmd("normal ]m")
+		eq(vim.api.nvim_win_get_cursor(0)[1], 6, "line after ]m")
+		vim.cmd("normal [m")
+		eq(vim.api.nvim_win_get_cursor(0)[1], 1, "line after [m")
+	end)
+end)
+test("normal-mode ]d / [d still jump to diagnostics", function()
+	local function desc(lhs)
+		local m = vim.fn.maparg(lhs, "n", false, true)
+		return m.callback and debug.getinfo(m.callback, "S").short_src or m.rhs
+	end
+	for _, lhs in ipairs({ "]d", "[d" }) do
+		assert(not tostring(desc(lhs)):match("textobjects"), lhs .. " was taken over by textobjects")
+	end
+	assert(vim.fn.maparg("]d", "o") ~= "", "operator-pending ]d (conditional) not mapped")
+end)
+
 -- Summary ----------------------------------------------------------------------
 io.stdout:write(("\n%d passed, %d failed\n"):format(passed, #failed))
 vim.cmd(#failed == 0 and "qall!" or "cquit! 1")
