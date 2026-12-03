@@ -351,7 +351,50 @@ config = function()
             },
         },
     },
-    
+    -- Claude Code IDE integration (same protocol as the VS Code/JetBrains extensions):
+    -- Claude sees the current file/selection, and proposed edits open as diffs
+    -- (accept with :w or <leader>aa, reject with :q or <leader>ad).
+    {
+        "coder/claudecode.nvim",
+        version = "*", -- tagged releases only
+        opts = {
+            terminal = {
+                provider = "native", -- Neovim's built-in terminal; no snacks.nvim needed
+                split_side = "right",
+                split_width_percentage = 0.35,
+            },
+        },
+        -- Command stubs so :ClaudeCode* work before any key is pressed
+        cmd = {
+            "ClaudeCode",
+            "ClaudeCodeFocus",
+            "ClaudeCodeSelectModel",
+            "ClaudeCodeAdd",
+            "ClaudeCodeSend",
+            "ClaudeCodeTreeAdd",
+            "ClaudeCodeStatus",
+            "ClaudeCodeStart",
+            "ClaudeCodeStop",
+            "ClaudeCodeOpen",
+            "ClaudeCodeClose",
+            "ClaudeCodeDiffAccept",
+            "ClaudeCodeDiffDeny",
+            "ClaudeCodeCloseAllDiffs",
+        },
+        keys = {
+            { "<leader>ac", "<cmd>ClaudeCode<cr>", desc = "Toggle Claude" },
+            { "<leader>af", "<cmd>ClaudeCodeFocus<cr>", desc = "Focus Claude" },
+            { "<leader>ar", "<cmd>ClaudeCode --resume<cr>", desc = "Resume Claude" },
+            { "<leader>aC", "<cmd>ClaudeCode --continue<cr>", desc = "Continue Claude" },
+            { "<leader>am", "<cmd>ClaudeCodeSelectModel<cr>", desc = "Select Claude model" },
+            { "<leader>ab", "<cmd>ClaudeCodeAdd %<cr>", desc = "Add current buffer to Claude" },
+            { "<leader>as", "<cmd>ClaudeCodeSend<cr>", mode = "v", desc = "Send selection to Claude" },
+            { "<leader>as", "<cmd>ClaudeCodeTreeAdd<cr>", desc = "Add file to Claude", ft = { "NvimTree" } },
+            { "<leader>aa", "<cmd>ClaudeCodeDiffAccept<cr>", desc = "Accept Claude diff" },
+            { "<leader>ad", "<cmd>ClaudeCodeDiffDeny<cr>", desc = "Deny Claude diff" },
+        },
+    },
+
     -- PostgreSQL Host Switcher - add this to your lazy.nvim plugin config
 
 {
