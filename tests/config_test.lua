@@ -1,0 +1,141 @@
+-- Headless smoke tests for the Lua config in ./lua (and ./ftplugin).
+--
+-- Run from the config root:
+--   nvim --headless -c "luafile tests/config_test.lua"
+--
+-- init.lua is loaded normally first, so these tests exercise the real config
+-- (plugins included). Exits 0 when everything passes, 1 otherwise.
+
+local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
+local passed, failed = 0, {}
+
+local function test(name, fn)
+	local ok, err = pcall(fn)
+	if ok then
+		passed = passed + 1
+		io.stdout:write("  ok    " .. name .. "\n")
+	else
+		table.insert(failed, name)
+		io.stdout:write("  FAIL  " .. name .. "\n        " .. tostring(err) .. "\n")
+	end
+end
+
+local function eq(actual, expected, what)
+	if not vim.deep_equal(actual, expected) then
+		error(("%s: expected %s, got %s"):format(what, vim.inspect(expected), vim.inspect(actual)), 2)
+	end
+end
+
+local function lua_files(dir)
+	return vim.fs.find(function(name)
+		return name:match("%.lua$")
+	end, { path = root .. "/" .. dir, type = "file", limit = math.huge })
+end
+
+-- 1. Every Lua file compiles ------------------------------------------------
+io.stdout:write("syntax\n")
+for _, dir in ipairs({ "lua", "ftplugin" }) do
+	for _, file in ipairs(lua_files(dir)) do
+		test("compiles: " .. file:sub(#root + 2), function()
+			local _, err = loadfile(file)
+			assert(not err, err)
+		end)
+	end
+end
+
+-- 2. Every module under lua/ can be required without error -------------------
+io.stdout:write("require\n")
+for _, file in ipairs(lua_files("lua")) do
+	local mod = file:sub(#root + 6, -5):gsub("/", ".") -- strip "<root>/lua/" and ".lua"
+	-- lazy.nvim refuses to be re-sourced; init.lua already loaded it.
+	if mod == "plugins" then
+		test("loaded: plugins (lazy.nvim)", function()
+			assert(package.loaded["lazy"], "lazy.nvim was not loaded by init.lua")
+		end)
+		goto continue
+	end
+	test("require: " .. mod, function()
+		package.loaded[mod] = nil
+		local ok, err = pcall(require, mod)
+		assert(ok, err)
+	end)
+	::continue::
+end
+
+-- 3. options.lua ---------------------------------------------------------------
+io.stdout:write("options\n")
+test("tabs are 4 expanded spaces", function()
+	eq(vim.o.tabstop, 4, "tabstop")
+	eq(vim.o.softtabstop, 4, "softtabstop")
+	eq(vim.o.shiftwidth, 4, "shiftwidth")
+	eq(vim.o.expandtab, true, "expandtab")
+end)
+test("ui options", function()
+	eq(vim.o.number, true, "number")
+	eq(vim.o.relativenumber, true, "relativenumber")
+	eq(vim.o.scrolloff, 10, "scrolloff")
+	eq(vim.o.termguicolors, true, "termguicolors")
+	eq(vim.o.splitbelow, true, "splitbelow")
+	eq(vim.o.splitright, true, "splitright")
+end)
+test("search options", function()
+	eq(vim.o.ignorecase, true, "ignorecase")
+	eq(vim.o.smartcase, true, "smartcase")
+	eq(vim.o.hlsearch, true, "hlsearch")
+end)
+test("netrw disabled for nvim-tree", function()
+	eq(vim.g.loaded_netrw, 1, "loaded_netrw")
+	eq(vim.g.loaded_netrwPlugin, 1, "loaded_netrwPlugin")
+end)
+
+-- 4. keymaps.lua ---------------------------------------------------------------
+io.stdout:write("keymaps\n")
+-- maparg keeps the rhs as written, so normalise key notation before comparing.
+local function norm(keys)
+	return keys and vim.fn.keytrans(vim.keycode(keys))
+end
+local function map_eq(mode, lhs, expected)
+	local actual = vim.fn.maparg(lhs, mode, false, true).rhs
+	if norm(actual) ~= norm(expected) then
+		error(("%s-mode %s: expected %s, got %s"):format(mode, lhs, vim.inspect(expected), vim.inspect(actual)), 2)
+	end
+end
+test("normal-mode window navigation", function()
+	for _, d in ipairs({ "h", "j", "k", "l" }) do
+		map_eq("n", "<C-" .. d .. ">", "<C-W>" .. d)
+	end
+end)
+test("H / L jump to line start / end", function()
+	map_eq("n", "H", "0")
+	map_eq("n", "L", "$")
+end)
+test("jk exits insert mode", function()
+	map_eq("i", "jk", "<Esc>")
+end)
+test("<leader>e toggles NvimTree", function()
+	map_eq("n", "<leader>e", ":NvimTreeToggle<CR>")
+end)
+test("visual indent keeps selection", function()
+	map_eq("v", "<", "<gv")
+	map_eq("v", ">", ">gv")
+end)
+
+-- 5. colorscheme.lua -----------------------------------------------------------
+io.stdout:write("colorscheme\n")
+test("monokai_pro is active", function()
+	eq(vim.g.colors_name, "monokai_pro", "colors_name")
+end)
+
+-- 6. ftplugin/make.lua -----------------------------------------------------------
+io.stdout:write("ftplugin\n")
+test("Makefiles use real tabs", function()
+	vim.cmd("enew")
+	vim.bo.filetype = "make"
+	eq(vim.bo.expandtab, false, "expandtab")
+	eq(vim.bo.tabstop, 4, "tabstop")
+	vim.cmd("bwipeout!")
+end)
+
+-- Summary ----------------------------------------------------------------------
+io.stdout:write(("\n%d passed, %d failed\n"):format(passed, #failed))
+vim.cmd(#failed == 0 and "qall!" or "cquit! 1")

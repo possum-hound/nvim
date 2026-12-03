@@ -50,6 +50,19 @@ dap.configurations.sh = {
   }
 }
 
+dap.configurations.asm = {
+  {
+    name = 'Debug ASM',
+    type = 'codelldb',
+    request = 'launch',
+    program = function()
+      return vim.fn.input('Path to executable: ', vim.fn.getcwd() .. '/', 'file')
+    end,
+    cwd = '${workspaceFolder}',
+    stopOnEntry = true,
+    args = {},
+  },
+}
 -- Perl configuration
 dap.adapters.perldb = {
   type = 'executable';
@@ -80,7 +93,7 @@ dap.adapters.codelldb = {
     type = 'server',
     port = "${port}",
     executable = {
-        command = '/home/tim/.local/share/nvim/mason/bin/codelldb',
+        command = vim.fn.stdpath('data') .. '/mason/bin/codelldb',
     args = {"--port", "${port}"},
     }
 }
@@ -92,7 +105,7 @@ dap.configurations.cpp = {
     type = "codelldb",
     request = "launch",
     program = function()
-      return vim.fn.input('Path to executable: ', vim.fn.getcwd() .. '/', 'file')
+        return vim.fn.input('Path to executable: ', vim.fn.getcwd() .. '/', 'file')
     end,
     cwd = '${workspaceFolder}',
     stopOnEntry = false,

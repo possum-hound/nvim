@@ -75,7 +75,7 @@ require("lazy").setup({
 
 
     -- potion language support
-    "possum-hound/potion",
+    -- "possum-hound/potion",
     --notifications manager
     "rcarriga/nvim-notify",
     "mfussenegger/nvim-dap-python",
@@ -133,7 +133,7 @@ require("lazy").setup({
 
 
     --CoPilot
-    "github/CoPilot.vim",
+    --"github/CoPilot.vim",
 	-- Git integration
 	"tpope/vim-fugitive",
 	-- Git decorations
@@ -281,7 +281,6 @@ require("lazy").setup({
 	},
 	{
 		"folke/trouble.nvim",
-		branch = "dev",
 		dependencies = { "nvim-tree/nvim-web-devicons" },
 		keys = {
 			{
