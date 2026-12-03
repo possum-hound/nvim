@@ -32,6 +32,12 @@ local function lua_files(dir)
 	end, { path = root .. "/" .. dir, type = "file", limit = math.huge })
 end
 
+-- Snapshot of dap state as left by init.lua, taken before section 2 re-requires
+-- config.nvim-dap (which would otherwise hide a missing plugin spec).
+local dap_ok, dap_at_startup = pcall(require, "dap")
+local startup_adapters = dap_ok and vim.deepcopy(dap_at_startup.adapters) or {}
+local startup_configs = dap_ok and vim.deepcopy(dap_at_startup.configurations) or {}
+
 -- 1. Every Lua file compiles ------------------------------------------------
 io.stdout:write("syntax\n")
 for _, dir in ipairs({ "lua", "ftplugin" }) do
@@ -134,6 +140,24 @@ test("Makefiles use real tabs", function()
 	eq(vim.bo.expandtab, false, "expandtab")
 	eq(vim.bo.tabstop, 4, "tabstop")
 	vim.cmd("bwipeout!")
+end)
+
+-- 7. nvim-dap ----------------------------------------------------------------------
+io.stdout:write("dap\n")
+test("every dap configuration has an adapter at startup", function()
+	assert(dap_ok, "nvim-dap is not installed")
+	for _, ft in ipairs({ "c", "cpp", "rust", "asm", "python", "sh", "perl" }) do
+		local configs = startup_configs[ft]
+		assert(configs and #configs > 0, "no dap configuration for " .. ft .. " (is config.nvim-dap loaded?)")
+		for _, c in ipairs(configs) do
+			assert(startup_adapters[c.type], ("%s / %s: missing adapter '%s'"):format(ft, c.name, c.type))
+		end
+	end
+end)
+test("codelldb executable exists", function()
+	assert(startup_adapters.codelldb, "codelldb adapter not defined")
+	local cmd = startup_adapters.codelldb.executable.command
+	assert(vim.fn.executable(cmd) == 1, "not executable: " .. cmd)
 end)
 
 -- Summary ----------------------------------------------------------------------

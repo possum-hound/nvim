@@ -79,6 +79,13 @@ require("lazy").setup({
     --notifications manager
     "rcarriga/nvim-notify",
     "mfussenegger/nvim-dap-python",
+    --Debug adapter protocol (adapters + configurations for python, sh, asm, c/cpp/rust, perl)
+    {
+        "mfussenegger/nvim-dap",
+        config = function()
+            require("config.nvim-dap")
+        end,
+    },
     --Debug adapter ui
     { "rcarriga/nvim-dap-ui",
         dependencies = {
@@ -88,13 +95,10 @@ require("lazy").setup({
         config = function()
             require("lazydev").setup({
                 library = {"nvim-dap-ui"},
-            require("config.nvim-dap-ui")
             })
+            require("config.nvim-dap-ui")
         end,
     },
-		config = function()
-			require("config.nvim-cmp")
-		end,
 
 	-- Code snippet engine
 	{
@@ -158,6 +162,8 @@ require("lazy").setup({
 	-- Treesitter-integration
 	{
 		"nvim-treesitter/nvim-treesitter",
+		-- Last commit supporting Nvim 0.11 (c82bf96f dropped it). Remove this pin after upgrading to Nvim 0.12+.
+		commit = "90cd6580e720caedacb91fdd587b747a6e77d61f",
 		build = ":TSUpdate",
 		config = function()
 			require("config.nvim-treesitter")
