@@ -1,0 +1,244 @@
+#!/usr/bin/env bash
+# Update this Neovim config from GitHub and finish the setup that git doesn't carry.
+#
+# Safe to run on any machine, any number of times:
+#   - already on the current history  -> fast-forward pull
+#   - on the pre-December-2026 history (rewritten to remove a password)
+#                                     -> back up local work, then reset to GitHub
+# then: private sqls connections file, :Lazy sync, treesitter parsers, :Doctor.
+#
+# First run on a machine that still has the OLD history (the script isn't there yet):
+#   cd ~/.config/nvim && git fetch origin \
+#     && git show origin/master:scripts/update-config.sh > /tmp/update-config.sh \
+#     && bash /tmp/update-config.sh
+# Afterwards:
+#   ~/.config/nvim/scripts/update-config.sh
+#
+# Options:
+#   -y, --yes       don't ask before resetting / updating Julia
+#   --no-nvim       only update the git checkout (skip plugins, parsers, checks)
+#   --update-plugins  also update all plugins to their latest versions (:Lazy sync);
+#                   default only installs missing, removes dropped and applies pins
+#   --tests         also run tests/config_test.lua
+#   --dap-tests     also run tests/dap_test.lua (needs compilers + debug adapters)
+#   -d, --dir DIR   config directory (default: ~/.config/nvim)
+
+set -euo pipefail
+
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
+ASSUME_YES=0
+RUN_NVIM=1
+UPDATE_PLUGINS=0
+RUN_TESTS=0
+RUN_DAP_TESTS=0
+BRANCH=master
+REPO_MATCH="possum-hound/nvim"
+
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+	-y | --yes) ASSUME_YES=1 ;;
+	--no-nvim) RUN_NVIM=0 ;;
+	--update-plugins) UPDATE_PLUGINS=1 ;;
+	--tests) RUN_TESTS=1 ;;
+	--dap-tests) RUN_DAP_TESTS=1 ;;
+	-d | --dir)
+		CONFIG_DIR="$2"
+		shift
+		;;
+	-h | --help)
+		sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+		exit 0
+		;;
+	*)
+		echo "unknown option: $1 (see --help)" >&2
+		exit 2
+		;;
+	esac
+	shift
+done
+
+bold() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+info() { printf '   %s\n' "$*"; }
+warn() { printf '\033[33m   ! %s\033[0m\n' "$*"; }
+die() {
+	printf '\033[31m   x %s\033[0m\n' "$*" >&2
+	exit 1
+}
+confirm() {
+	[[ $ASSUME_YES -eq 1 ]] && return 0
+	[[ -t 0 ]] || return 1 # non-interactive without --yes: don't
+	local reply
+	read -r -p "   $1 [y/N] " reply
+	[[ $reply =~ ^[Yy] ]]
+}
+
+###############################################################################
+bold "Git: $CONFIG_DIR"
+cd "$CONFIG_DIR" 2>/dev/null || die "no config directory at $CONFIG_DIR"
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "$CONFIG_DIR is not a git repository"
+
+# The GitHub remote may be called origin, orgin, ... : pick the one pointing at the repo.
+REMOTE=""
+for r in $(git remote); do
+	if git remote get-url "$r" | grep -q "$REPO_MATCH"; then
+		REMOTE="$r"
+		break
+	fi
+done
+[[ -n $REMOTE ]] || REMOTE="$(git remote | head -1)"
+[[ -n $REMOTE ]] || die "no git remote configured"
+info "remote: $REMOTE ($(git remote get-url "$REMOTE"))"
+
+git fetch --quiet "$REMOTE" || die "git fetch failed (network / GitHub access?)"
+UPSTREAM="$REMOTE/$BRANCH"
+git rev-parse --verify --quiet "$UPSTREAM" >/dev/null || die "$UPSTREAM not found"
+
+CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+if [[ $CURRENT_BRANCH != "$BRANCH" ]]; then
+	warn "on branch '$CURRENT_BRANCH', switching to $BRANCH"
+	git switch --quiet "$BRANCH" 2>/dev/null || git switch --quiet -c "$BRANCH" --track "$UPSTREAM"
+fi
+
+if git merge-base --is-ancestor HEAD "$UPSTREAM"; then
+	# HEAD is part of GitHub's history: a normal fast-forward.
+	if [[ $(git rev-parse HEAD) == $(git rev-parse "$UPSTREAM") ]]; then
+		info "already up to date ($(git log -1 --format='%h %s'))"
+	else
+		if [[ -n $(git status --porcelain --untracked-files=no) ]]; then
+			die "uncommitted changes to tracked files; commit or stash them, then re-run"
+		fi
+		git merge --ff-only --quiet "$UPSTREAM"
+		info "updated to $(git log -1 --format='%h %s')"
+	fi
+elif git merge-base --is-ancestor "$UPSTREAM" HEAD; then
+	warn "you have local commits that are not on GitHub; leaving them alone"
+	git log --oneline "$UPSTREAM"..HEAD | sed 's/^/     /'
+else
+	# Diverged: almost certainly the old (pre-rewrite) history.
+	warn "local history differs from GitHub (it was rewritten to remove a password)"
+	info "local HEAD:  $(git log -1 --format='%h %s')"
+	info "GitHub:      $(git log -1 --format='%h %s' "$UPSTREAM")"
+	# Commits made here that GitHub doesn't have, matched by message
+	# (hashes changed in the rewrite, so compare subjects).
+	LOCAL_ONLY="$(LC_ALL=C comm -23 <(git log --format=%s HEAD | LC_ALL=C sort -u) <(git log --format=%s "$UPSTREAM" | LC_ALL=C sort -u) || true)"
+	if [[ -n $LOCAL_ONLY ]]; then
+		warn "commits on this machine that are not on GitHub (they will be kept on a backup branch):"
+		printf '%s\n' "$LOCAL_ONLY" | sed 's/^/     /'
+	fi
+	confirm "Back up local state and reset $BRANCH to $UPSTREAM?" || die "aborted; nothing changed"
+
+	STAMP="$(date +%Y%m%d-%H%M%S)"
+	BACKUP="backup/pre-sync-$STAMP"
+	git branch "$BACKUP" HEAD
+	info "old history kept on local branch $BACKUP"
+	if [[ -n $(git status --porcelain) ]]; then
+		git stash push --include-untracked --quiet -m "update-config.sh $STAMP"
+		info "uncommitted changes stashed: git stash list / git stash show -p stash@{0}"
+	fi
+	git reset --hard --quiet "$UPSTREAM"
+	git branch --quiet --set-upstream-to="$UPSTREAM" "$BRANCH"
+	info "reset to $(git log -1 --format='%h %s')"
+	warn "$BACKUP contains the old password; never push it. Delete it when done:"
+	info "  git branch -D $BACKUP && git reflog expire --expire=now --all && git gc --prune=now"
+fi
+
+###############################################################################
+bold "Private files"
+PRIVATE="lua/private/sqls_connections.lua"
+EXAMPLE="lua/private/sqls_connections_example.lua"
+if [[ -f $PRIVATE ]]; then
+	info "$PRIVATE exists"
+elif [[ -f $EXAMPLE ]]; then
+	cp "$EXAMPLE" "$PRIVATE"
+	chmod 600 "$PRIVATE"
+	warn "created $PRIVATE from the template: edit it with your real database connections"
+else
+	warn "$EXAMPLE not found; skipping"
+fi
+
+if [[ $RUN_NVIM -eq 0 ]]; then
+	bold "Done (git only, --no-nvim)"
+	exit 0
+fi
+
+###############################################################################
+bold "Neovim"
+command -v nvim >/dev/null || die "nvim not found on PATH"
+NVIM_VERSION="$(nvim --version | head -1)"
+info "$NVIM_VERSION"
+if nvim --headless -c 'lua io.stdout:write(vim.fn.has("nvim-0.12"))' +qa 2>/dev/null | grep -q 1; then
+	warn "Neovim >= 0.12: you can drop the nvim-treesitter commit pin in lua/plugins.lua"
+fi
+for tool in git tree-sitter cc; do
+	command -v "$tool" >/dev/null || warn "$tool not found (needed for plugins / treesitter parsers)"
+done
+
+strip_ansi() { sed 's/\x1b\[[0-9;]*m//g'; }
+if [[ $UPDATE_PLUGINS -eq 1 ]]; then
+	bold "Plugins (:Lazy sync: install, clean, update all)"
+	nvim --headless "+Lazy! sync" +qa 2>&1 | strip_ansi | grep -E "Finished task (install|clean|checkout)|rror" | sed 's/^/   /' || true
+else
+	# lazy-lock.json is not in git, so plugin versions aren't shared between
+	# machines; don't pull surprise updates, only make the plugin set match.
+	bold "Plugins (install missing, remove dropped, apply pins)"
+	nvim --headless "+Lazy! install" +qa 2>&1 | strip_ansi | grep -E "Finished task install|rror" | sed 's/^/   /' || true
+	nvim --headless "+Lazy! clean" +qa 2>&1 | strip_ansi | grep -E "Finished task clean|rror" | sed 's/^/   /' || true
+	# plugins pinned to a commit/tag/version (e.g. nvim-treesitter for Nvim 0.11)
+	nvim --headless -c 'lua
+		local pinned = {}
+		for _, p in ipairs(require("lazy").plugins()) do
+			if p.commit or p.tag or (p.version and p.version ~= false) then
+				table.insert(pinned, p.name)
+			end
+		end
+		if #pinned > 0 then
+			require("lazy").update({ plugins = pinned, wait = true, show = false })
+		end
+		io.stdout:write("   pinned plugins checked: " .. table.concat(pinned, ", ") .. "\n")
+	' +qa 2>&1 | strip_ansi | grep -E "pinned plugins|rror" || true
+	info "run with --update-plugins (or :Lazy sync in nvim) to update everything"
+fi
+
+bold "Treesitter parsers"
+nvim --headless -c 'lua
+	local ok, ts = pcall(require, "nvim-treesitter")
+	if not ok or not ts.update then
+		io.stdout:write("   nvim-treesitter (main branch) not available\n")
+		return
+	end
+	local before = #ts.get_installed()
+	-- config.nvim-treesitter starts installing its parser list on startup;
+	-- update() waits for installs/updates to finish
+	ts.update():wait(600000)
+	io.stdout:write(("   %d parsers installed (was %d)\n"):format(#ts.get_installed(), before))
+' +qa 2>&1 | grep -E "parsers installed|not available|rror" || true
+
+###############################################################################
+bold "External tools"
+if command -v juliaup >/dev/null && command -v julia >/dev/null; then
+	if ! julia --version >/dev/null 2>&1; then
+		warn "julia is installed but does not start (Julia 1.11.1 breaks on newer glibc)"
+		if confirm "Run 'juliaup update'?"; then
+			juliaup update
+			julia --version
+		fi
+	else
+		info "$(julia --version)"
+	fi
+fi
+
+bold ":Doctor report"
+nvim --headless -c "Doctor" -c "qa!" 2>/dev/null | grep -E "^  (WARN|ERROR)|^Summary" || true
+info "full report: nvim -V1, then :Doctor (or :Doctor health)"
+
+if [[ $RUN_TESTS -eq 1 ]]; then
+	bold "Config tests"
+	nvim --headless -c "luafile tests/config_test.lua" 2>&1 | grep -E "FAIL|^        |passed" || true
+fi
+if [[ $RUN_DAP_TESTS -eq 1 ]]; then
+	bold "DAP tests"
+	nvim --headless -c "luafile tests/dap_test.lua" 2>&1 | grep -oE "(ok|FAIL) +[a-z]+$|^        .*|[0-9]+ passed.*" || true
+fi
+
+bold "Done"
+info "open nvim; if anything looks off: :Doctor, :Lazy, :checkhealth"
