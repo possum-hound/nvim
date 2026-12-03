@@ -39,18 +39,15 @@ require("lazy").setup({
 	"neovim/nvim-lspconfig",
 	-- Add hooks to LSP to support Linter && Formatter
 	{
-		"jay-babu/mason-null-ls.nvim",
+		"nvimtools/none-ls.nvim",
 		event = { "BufReadPre", "BufNewFile" },
-		dependencies = {
-			"williamboman/mason.nvim",
-			"nvimtools/none-ls.nvim",
-        },
+		dependencies = { "nvim-lua/plenary.nvim" },
 		config = function()
 			-- Note:
 			--     the default search path for `require` is ~/.config/nvim/lua
 			--     use a `.` as a path separator
 			--     the suffix `.lua` is not needed
-			require("config.mason-null-ls")
+			require("config.none-ls")
 		end,
 	},
 	-- Vscode-like pictograms
@@ -61,6 +58,8 @@ require("lazy").setup({
 	-- Auto-completion engine
 	{
     		"hrsh7th/nvim-cmp",
+		-- load when completion is first needed instead of at startup (~45ms)
+		event = { "InsertEnter", "CmdlineEnter" },
 		dependencies = {
 			"lspkind.nvim",
 			"hrsh7th/cmp-nvim-lsp", -- lsp auto-completion
@@ -78,19 +77,32 @@ require("lazy").setup({
     -- "possum-hound/potion",
     --notifications manager
     "rcarriga/nvim-notify",
-    "mfussenegger/nvim-dap-python",
+    -- only loaded if something requires it (lua/config/nvim-dap-python.lua is unused)
+    { "mfussenegger/nvim-dap-python", lazy = true },
     --Debug adapter protocol (adapters + configurations for python, sh, asm, c/cpp/rust, perl)
+    -- Loaded on first use of these keys or a :Dap* command, not at startup (~55ms with dap-ui).
     {
         "mfussenegger/nvim-dap",
+        cmd = { "DapContinue", "DapToggleBreakpoint", "DapNew", "DapShowLog", "DapEval" },
+        keys = {
+            { "<F5>", function() require("dap").continue() end, desc = "Debug: start / continue" },
+            { "<F10>", function() require("dap").step_over() end, desc = "Debug: step over" },
+            { "<F11>", function() require("dap").step_into() end, desc = "Debug: step into" },
+            { "<F12>", function() require("dap").step_out() end, desc = "Debug: step out" },
+            { "<leader>b", function() require("dap").toggle_breakpoint() end, desc = "Debug: toggle breakpoint" },
+        },
         config = function()
             require("config.nvim-dap")
         end,
     },
-    --Debug adapter ui
+    --Debug adapter ui (also loaded by config.nvim-dap)
     { "rcarriga/nvim-dap-ui",
         dependencies = {
             "mfussenegger/nvim-dap",
             "nvim-neotest/nvim-nio",
+        },
+        keys = {
+            { "<leader>ui", function() require("dapui").toggle() end, desc = "Debug: toggle UI" },
         },
         config = function()
             require("lazydev").setup({
@@ -136,8 +148,17 @@ require("lazy").setup({
         },
 
 
-    --CoPilot
-    --"github/CoPilot.vim",
+    --CoPilot (disabled). Uncomment the whole spec to re-enable it with its keymaps.
+    -- {
+    --     "github/copilot.vim",
+    --     init = function()
+    --         vim.g.copilot_no_tab_map = true
+    --     end,
+    --     config = function()
+    --         vim.keymap.set('i', '<C-J>', 'copilot#Accept("\\<CR>")', { expr = true, replace_keycodes = false })
+    --         vim.keymap.set('i', '<C-L>', '<Plug>(copilot-accept-word)')
+    --     end,
+    -- },
 	-- Git integration
 	"tpope/vim-fugitive",
 	-- Git decorations

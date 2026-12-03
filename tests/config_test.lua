@@ -106,9 +106,25 @@ local function map_eq(mode, lhs, expected)
 		error(("%s-mode %s: expected %s, got %s"):format(mode, lhs, vim.inspect(expected), vim.inspect(actual)), 2)
 	end
 end
-test("normal-mode window navigation", function()
-	for _, d in ipairs({ "h", "j", "k", "l" }) do
-		map_eq("n", "<C-" .. d .. ">", "<C-W>" .. d)
+test("<C-h/j/k/l> navigate windows via vim-tmux-navigator", function()
+	local dirs = { h = "Left", j = "Down", k = "Up", l = "Right" }
+	for d, name in pairs(dirs) do
+		-- lazy.nvim key stub until the plugin loads; its rhs is a callback
+		local m = vim.fn.maparg("<C-" .. d .. ">", "n", false, true)
+		assert(m.lhs, "<C-" .. d .. "> not mapped")
+		local spec_ok = false
+		for _, k in ipairs(require("lazy.core.config").plugins["vim-tmux-navigator"].keys or {}) do
+			if type(k) == "table" and k[1]:lower() == "<c-" .. d .. ">" and k[2]:find("TmuxNavigate" .. name, 1, true) then
+				spec_ok = true
+			end
+		end
+		assert(spec_ok, "<C-" .. d .. "> is not TmuxNavigate" .. name)
+	end
+end)
+test("no Copilot keymaps while Copilot is disabled", function()
+	for _, lhs in ipairs({ "<C-J>", "<C-L>" }) do
+		local rhs = vim.fn.maparg(lhs, "i")
+		assert(not rhs:lower():find("copilot"), "insert " .. lhs .. " still maps to " .. rhs)
 	end
 end)
 test("H / L jump to line start / end", function()

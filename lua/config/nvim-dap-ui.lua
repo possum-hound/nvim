@@ -36,4 +36,4 @@ dap.listeners.before.event_terminated["dapui_config"] = function()
 end
 
 -- Key mappings
-vim.keymap.set('n', '<Leader>ui', function() dapui.toggle() end)
+-- <leader>ui (toggle) is in the nvim-dap-ui spec in lua/plugins.lua.
