@@ -1,2 +1,4 @@
 lazy-lock.json
 *~
+lua/private/*
+!lua/private/*_example.lua

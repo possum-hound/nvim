@@ -423,35 +423,16 @@ config = function()
       end,
       settings = {
         sqls = {
-          connections = {
-            -- PostgreSQL connection
-            {
-              driver = 'postgresql',
-              dataSourceName = 'host=100.77.251.137 port=5434 user=tim password=REDACTED dbname=dvdrental sslmode=disable',
-            },
-            {
-              driver = 'postgresql',
-              dataSourceName = 'host=100.77.251.137 port=5433 user=tim password=REDACTED dbname=dvdrental sslmode=disable',
-            },
-            {
-              driver = 'postgresql',
-              dataSourceName = 'host=localhost port=5432 user=tim password=REDACTED dbname=postgres sslmode=disable',
-            },
-            -- MySQL connection
-            {
-              driver = 'mysql',
-              dataSourceName = 'tim:REDACTED@tcp(synology:3306)/sakila',
-            },
-            -- You can add more connections as needed
-            -- {
-            --   driver = 'postgresql',
-            --   dataSourceName = 'postgres://prod_user:prod_pass@prod-server:5432/prod_db?sslmode=require',
-            -- },
-            -- {
-            --   driver = 'mysql',
-            --   dataSourceName = 'prod_user:prod_pass@tcp(prod-server:3306)/prod_db',
-            -- },
-          },
+          -- Connection strings (with passwords) live in the gitignored
+          -- lua/private/sqls_connections.lua; copy sqls_connections_example.lua to create it.
+          connections = (function()
+            local ok, conns = pcall(require, "private.sqls_connections")
+            if not ok then
+              vim.notify("sqls: no lua/private/sqls_connections.lua, no connections configured", vim.log.levels.WARN)
+              return {}
+            end
+            return conns
+          end)(),
         },
       },
     }
