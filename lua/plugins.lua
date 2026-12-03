@@ -400,18 +400,20 @@ config = function()
 {
   "nanotee/sqls.nvim",
   ft = { "sql" }, -- Load only for SQL files
-  dependencies = {
-    "neovim/nvim-lspconfig",
-  },
   config = function()
-    require('lspconfig').sqls.setup{
-      on_attach = function(client, bufnr)
-        require('sqls').on_attach(client, bufnr)
-        
-        -- Optional: Add keybindings
-        local opts = { noremap = true, silent = true, buffer = bufnr }
+    -- sqls.nvim ships lsp/sqls.lua (Nvim 0.11 vim.lsp.config); its own on_attach
+    -- creates the :Sqls* commands, so don't override on_attach here. Keymaps are
+    -- added from LspAttach instead.
+    vim.api.nvim_create_autocmd("LspAttach", {
+      group = vim.api.nvim_create_augroup("UserSqls", { clear = true }),
+      callback = function(args)
+        local client = vim.lsp.get_client_by_id(args.data.client_id)
+        if not client or client.name ~= "sqls" then
+          return
+        end
+        local opts = { noremap = true, silent = true, buffer = args.buf }
         vim.keymap.set('n', '<leader>se', '<cmd>SqlsExecuteQuery<CR>', opts)
-        vim.keymap.set('v', '<leader>se', '<cmd>SqlsExecuteQuery<CR>', opts)
+        vim.keymap.set('v', '<leader>se', ':SqlsExecuteQuery<CR>', opts) -- ':' passes the visual range
         vim.keymap.set('n', '<leader>sv', '<cmd>SqlsExecuteQueryVertical<CR>', opts)
         vim.keymap.set('n', '<leader>sd', '<cmd>SqlsShowDatabases<CR>', opts)
         vim.keymap.set('n', '<leader>st', '<cmd>SqlsShowTables<CR>', opts)
@@ -419,8 +421,10 @@ config = function()
         vim.keymap.set('n', '<leader>ss', '<cmd>SqlsShowSchemas<CR>', opts)
         vim.keymap.set('n', '<leader>sw', '<cmd>SqlsSwitchConnection<CR>', opts)
         vim.keymap.set('n', '<C-M>',  'vip:SqlsExecuteQuery<CR>',opts)
-        
       end,
+    })
+
+    vim.lsp.config('sqls', {
       settings = {
         sqls = {
           -- Connection strings (with passwords) live in the gitignored
@@ -435,7 +439,8 @@ config = function()
           end)(),
         },
       },
-    }
+    })
+    vim.lsp.enable('sqls')
   end,
 }
 })
