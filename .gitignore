@@ -2,3 +2,5 @@ lazy-lock.json
 *~
 lua/private/*
 !lua/private/*_example.lua
+docs/keymaps.html
+docs/keymaps.pdf

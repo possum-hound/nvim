@@ -443,4 +443,9 @@ config = function()
     vim.lsp.enable('sqls')
   end,
 }
+}, {
+	defaults = {
+		-- NVIM_DISABLE=a,b / NVIM_ONLY=a,b to start with fewer plugins (see lua/doctor.lua)
+		cond = require("doctor").plugin_cond,
+	},
 })
