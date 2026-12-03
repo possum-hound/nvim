@@ -29,3 +29,8 @@ vim.opt.smartcase = true -- but make it case sensitive if an uppercase is entere
 -- disable netrw at the very start of your init.lua (strongly advised)
 vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1
+
+-- Remote-plugin providers not used by this config (silences :checkhealth
+-- warnings; Python and Node providers stay enabled)
+vim.g.loaded_perl_provider = 0
+vim.g.loaded_ruby_provider = 0

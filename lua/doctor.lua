@@ -436,6 +436,16 @@ local function config_files(r)
 	end
 end
 
+-- Is nvim-treesitter's install dir in 'runtimepath' (ignoring a trailing slash)?
+local function ts_dir_in_rtp()
+	local ok, cfg = pcall(require, "nvim-treesitter.config")
+	if not ok or not cfg.get_install_dir then
+		return false
+	end
+	local dir = vim.fs.normalize(cfg.get_install_dir(""))
+	return vim.list_contains(vim.tbl_map(vim.fs.normalize, vim.api.nvim_list_runtime_paths()), dir)
+end
+
 local function health(r)
 	r:section("checkhealth summary")
 	local before = vim.api.nvim_get_current_tabpage()
@@ -458,7 +468,13 @@ local function health(r)
 			end
 		elseif current then
 			if line:match("ERROR") then
-				table.insert(per[current].e, vim.trim(line:gsub("^%s*%-%s*", "")))
+				local msg = vim.trim(line:gsub("^%s*%-%s*", ""))
+				if current == "nvim-treesitter" and msg:match("is not in runtimepath") and ts_dir_in_rtp() then
+					-- pinned nvim-treesitter compares ".../site/" with ".../site" (fixed upstream)
+					per[current].known = (per[current].known or 0) + 1
+				else
+					table.insert(per[current].e, msg)
+				end
 			elseif line:match("WARNING") then
 				per[current].w = per[current].w + 1
 			end
@@ -466,6 +482,9 @@ local function health(r)
 	end
 	for _, mod in ipairs(order) do
 		local p = per[mod]
+		if p.known then
+			r:item(INFO, ("%s: %d known false positive(s) ignored (install dir is in runtimepath)"):format(mod, p.known))
+		end
 		if #p.e > 0 then
 			r:item(ERR, ("%s: %d error(s), %d warning(s)"):format(mod, #p.e, p.w))
 			for i = 1, math.min(3, #p.e) do

@@ -12,7 +12,24 @@ require("mason").setup({
 require("mason-lspconfig").setup({
     -- A list of servers to automatically install if they're not already installed.
     ensure_installed = { "pylsp", "lua_ls", "bashls" },
+    -- Mason-installed servers are enabled automatically, except:
+    --   stylua: used as a formatter through none-ls; its LSP mode errors on shutdown
+    automatic_enable = {
+        exclude = { "stylua" },
+    },
 })
+
+-- Enable a server only if its program is installed (Mason's bin dir is on PATH
+-- after mason.setup above), so :checkhealth doesn't warn about missing servers
+-- and their filetypes. `exe` is needed for configs whose cmd is a function.
+local function enable_if_installed(server, exe)
+    local cmd = vim.lsp.config[server] and vim.lsp.config[server].cmd
+    exe = exe or (type(cmd) == "table" and cmd[1]) or nil
+    if exe and vim.fn.executable(exe) == 0 then
+        return
+    end
+    vim.lsp.enable(server)
+end
 
 -- Customized on_attach function.
 -- Runs after the language server attaches to the current buffer.
@@ -76,12 +93,21 @@ local simple_servers = {
     "hls",
 }
 
+-- programs for servers whose default cmd is a function
+local server_exe = { ruby_lsp = "ruby-lsp" }
+
 for _, server in ipairs(simple_servers) do
     vim.lsp.config(server, {
         on_attach = on_attach,
     })
-    vim.lsp.enable(server)
+    enable_if_installed(server, server_exe[server])
 end
+
+-- nvim-lspconfig's clangd defaults also list c.doxygen/cpp.doxygen, which
+-- Nvim 0.11 doesn't know (a :checkhealth warning)
+vim.lsp.config("clangd", {
+    filetypes = { "c", "cpp", "objc", "objcpp", "cuda", "proto" },
+})
 
 -- 2. Customized servers
 
@@ -108,7 +134,7 @@ vim.lsp.config("lua_ls", {
         },
     },
 })
-vim.lsp.enable("lua_ls")
+enable_if_installed("lua_ls")
 
 -- Rust Config
 vim.lsp.config("rust_analyzer", {
@@ -120,4 +146,4 @@ vim.lsp.config("rust_analyzer", {
         },
     },
 })
-vim.lsp.enable("rust_analyzer")
+enable_if_installed("rust_analyzer")
