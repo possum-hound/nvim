@@ -41,12 +41,15 @@ dap.configurations.sh = {
     showDebugOutput = true;
     pathBash = 'bash';
     pathBashdb = vim.fn.stdpath("data") .. '/mason/packages/bash-debug-adapter/extension/bashdb_dir/bashdb';
+    pathBashdbLib = vim.fn.stdpath("data") .. '/mason/packages/bash-debug-adapter/extension/bashdb_dir';
     pathCat = 'cat';
     pathMkfifo = 'mkfifo';
     pathPkill = 'pkill';
     program = '${file}';
     cwd = '${workspaceFolder}';
     args = {};
+    argsString = '';
+    env = {}; -- required: the adapter crashes on launch without it
   }
 }
 
@@ -64,10 +67,11 @@ dap.configurations.asm = {
   },
 }
 -- Perl configuration
+-- Mason's perl-debug-adapter (Nihilus118); needs the PadWalker Perl module.
 dap.adapters.perldb = {
   type = 'executable';
-  command = 'perl';
-  args = { 'perl-debug-adapter' }
+  command = vim.fn.stdpath('data') .. '/mason/bin/perl-debug-adapter';
+  args = {};
 }
 
 dap.configurations.perl = {
@@ -78,14 +82,8 @@ dap.configurations.perl = {
     program = '${file}';
     cwd = '${workspaceFolder}';
     stopOnEntry = true;
-    sourceMap = {
-      ["/remote/path"] = "${workspaceFolder}"
-    };
-    debugOptions = {
-      "RunInTerminal",
-      "DebugSourceMap",
-      "ShowExceptionDetails"
-    };
+    args = {};
+    env = {};
   }
 }
 
@@ -95,7 +93,12 @@ dap.adapters.codelldb = {
     executable = {
         command = vim.fn.stdpath('data') .. '/mason/bin/codelldb',
     args = {"--port", "${port}"},
-    }
+    },
+    options = {
+        -- codelldb takes ~3-4s to start listening; nvim-dap's default
+        -- (14 retries x 250ms) often gives up first with ECONNREFUSED.
+        max_retries = 60,
+    },
 }
 
 
