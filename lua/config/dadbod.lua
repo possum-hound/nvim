@@ -11,7 +11,7 @@
 --   <C-M>       run the paragraph under the cursor (<C-M> is also <CR>)
 --   <leader>sd  list databases       <leader>st  list tables
 --   <leader>ss  list schemas         <leader>sc  connections browser (DBUI)
---   <leader>sw  switch this buffer's connection
+--   <leader>sw  switch this buffer's connection, then a database on that server
 local M = {}
 
 local function load_connections()
@@ -62,6 +62,77 @@ local function list(what)
 	vim.cmd("DB " .. queries[what])
 end
 
+-- Listing the databases on a connection's server: extra CLI flags (on top of
+-- dadbod's own command for the URL) for bare one-per-line output, and the query.
+local DATABASES = {
+	postgresql = {
+		args = { "-X", "-A", "-t", "-q" }, -- no ~/.psqlrc, unaligned, tuples only
+		query = "select datname from pg_database where datallowconn and not datistemplate order by 1;",
+	},
+	mysql = { args = { "-N", "-B" }, query = "SHOW DATABASES;" },
+}
+DATABASES.postgres = DATABASES.postgresql
+DATABASES.mariadb = DATABASES.mysql
+
+-- A URL without its database, to tell which server a buffer is on.
+local function server(url)
+	return url and url:gsub("^([^?]*)/[^/?]*", "%1") or nil
+end
+
+local function db_name(url)
+	local ok, parsed = pcall(vim.fn["db#url#parse"], url)
+	return ok and (parsed.path or ""):gsub("^/", "") or nil
+end
+
+-- The connection's URL with its database replaced.
+local function with_database(url, name)
+	local parsed = vim.fn["db#url#parse"](url)
+	parsed.path = "/" .. name
+	return vim.fn["db#url#format"](parsed)
+end
+
+-- Step 2: pick a database on the chosen connection's server.
+local function pick_database(conn)
+	local spec = DATABASES[scheme(conn.url) or ""]
+	if not spec then -- e.g. sqlite: the file is the database
+		vim.b.db = conn.url
+		vim.notify("dadbod: " .. conn.name)
+		return
+	end
+	local argv = vim.fn["db#adapter#dispatch"](conn.url, "interactive")
+	vim.list_extend(argv, spec.args)
+	vim.notify("dadbod: listing databases on " .. conn.name .. "...")
+	vim.system(argv, { stdin = spec.query, text = true, timeout = 15000 }, function(res)
+		vim.schedule(function()
+			local names = vim.split(vim.trim(res.stdout or ""), "\n", { trimempty = true })
+			if res.code ~= 0 or #names == 0 then
+				local err = (res.stderr or ""):gsub("mysql: %[Warning%][^\n]*\n?", "")
+				vim.notify(
+					"dadbod: couldn't list databases on " .. conn.name .. ": " .. vim.trim(err),
+					vim.log.levels.ERROR
+				)
+				return
+			end
+			local url = current_url()
+			local current = server(url) == server(conn.url) and db_name(url) or nil
+			local default = db_name(conn.url)
+			vim.ui.select(names, {
+				prompt = "Database on " .. conn.name,
+				format_item = function(n)
+					local mark = n == current and "* " or "  "
+					return mark .. n .. (n == default and "  (connection default)" or "")
+				end,
+			}, function(name)
+				if name then
+					vim.b.db = with_database(conn.url, name)
+					vim.notify(("dadbod: %s on %s"):format(name, conn.name))
+				end
+			end)
+		end)
+	end)
+end
+
+-- <leader>sw: step 1, pick a connection (server); then a database on it.
 local function switch_connection()
 	local conns = vim.g.dbs or {}
 	if #conns == 0 then
@@ -72,12 +143,11 @@ local function switch_connection()
 	vim.ui.select(conns, {
 		prompt = "Connection for this buffer",
 		format_item = function(c)
-			return (c.url == current and "* " or "  ") .. c.name
+			return (server(c.url) == server(current) and "* " or "  ") .. c.name
 		end,
 	}, function(choice)
 		if choice then
-			vim.b.db = choice.url
-			vim.notify("dadbod: " .. choice.name)
+			pick_database(choice)
 		end
 	end)
 end
@@ -94,7 +164,7 @@ local function set_keymaps(buf)
 	map("n", "<leader>st", function() list("tables") end, "SQL: list tables")
 	map("n", "<leader>ss", function() list("schemas") end, "SQL: list schemas")
 	map("n", "<leader>sc", "<cmd>DBUIToggle<CR>", "SQL: connections browser")
-	map("n", "<leader>sw", switch_connection, "SQL: switch connection")
+	map("n", "<leader>sw", switch_connection, "SQL: switch connection and database")
 end
 
 -- Runs from lazy's init (before the plugins load), so g:dbs and the
