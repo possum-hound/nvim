@@ -24,7 +24,7 @@ vim.keymap.set("n", "<C-Left>", ":vertical resize -2<CR>", opts)
 vim.keymap.set("n", "<C-Right>", ":vertical resize +2<CR>", opts)
 
 -- For nvim-tree.lua
--- default leader key: \
+-- leader key: \ (set in init.lua)
 vim.keymap.set("n", "<leader>e", ":NvimTreeToggle<CR>", opts)
 
 -- H and L to move to the beginning and end of the lines
