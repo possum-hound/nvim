@@ -197,12 +197,12 @@ test("parsers from the config are installed", function()
 	for _, lang in ipairs(require("nvim-treesitter").get_installed()) do
 		installed[lang] = true
 	end
-	for _, lang in ipairs({ "c", "lua", "python", "rust", "markdown", "make", "vim" }) do
+	for _, lang in ipairs({ "c", "bash", "lua", "python", "rust", "markdown", "make", "vim" }) do
 		assert(installed[lang], "parser not installed: " .. lang)
 	end
 end)
-test("treesitter highlighting starts for lua, python, markdown", function()
-	for _, ft in ipairs({ "lua", "python", "markdown" }) do
+test("treesitter highlighting starts for lua, python, markdown, sh", function()
+	for _, ft in ipairs({ "lua", "python", "markdown", "sh" }) do
 		assert(open_ft(ft).highlight, "no treesitter highlighting for " .. ft)
 	end
 end)

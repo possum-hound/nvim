@@ -14,6 +14,7 @@ ts.setup({
 -- already present.
 local parsers = {
 	"c",
+	"bash",
 	"lua",
 	"vim",
 	"vimdoc",
@@ -61,14 +62,23 @@ vim.api.nvim_create_autocmd("FileType", {
 			return
 		end
 
-		if not vim.treesitter.language.add(lang) then
+		-- A parser without highlight queries (e.g. a stale .so left in the plugin
+		-- directory by the old `master` branch) counts as missing: starting
+		-- treesitter on it would switch off regex syntax and leave no highlighting.
+		local has_parser = vim.treesitter.language.add(lang)
+		local highlight = not highlight_disable[lang]
+		if not (has_parser and vim.treesitter.query.get(lang, "highlights")) then
 			if available[lang] and lang ~= "javascript" then -- old ignore_install
 				ts.install(lang)
 			end
-			return
+			if not has_parser then
+				return
+			end
+			-- Parser loads but has no queries: keep Vim's regex syntax for now.
+			highlight = false
 		end
 
-		if not highlight_disable[lang] then
+		if highlight then
 			pcall(vim.treesitter.start, args.buf, lang)
 		end
 
