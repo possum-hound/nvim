@@ -96,8 +96,14 @@ git rev-parse --verify --quiet "$UPSTREAM" >/dev/null || die "$UPSTREAM not foun
 
 CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 if [[ $CURRENT_BRANCH != "$BRANCH" ]]; then
-	warn "on branch '$CURRENT_BRANCH', switching to $BRANCH"
-	git switch --quiet "$BRANCH" 2>/dev/null || git switch --quiet -c "$BRANCH" --track "$UPSTREAM"
+	# Don't switch branches behind your back: that would swap the config (and
+	# lazy-lock.json) under the plugin steps below.
+	if git rev-parse --verify --quiet "$BRANCH" >/dev/null; then
+		die "on branch '$CURRENT_BRANCH'; run 'git switch $BRANCH' (or merge your branch) first"
+	fi
+	# fresh clone with an unusual default branch: create master tracking GitHub
+	git switch --quiet -c "$BRANCH" --track "$UPSTREAM"
+	info "created local $BRANCH tracking $UPSTREAM"
 fi
 
 if git merge-base --is-ancestor HEAD "$UPSTREAM"; then
