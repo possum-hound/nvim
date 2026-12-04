@@ -6,7 +6,8 @@
 #   - on the pre-December-2026 history (rewritten to remove a password)
 #                                     -> back up local work, then reset to GitHub
 # then: private sqls connections file, Neovim 0.12+, plugins from lazy-lock.json,
-# treesitter parsers, Mason packages (LSPs, formatters, debug adapters), :Doctor.
+# treesitter parsers, Mason packages (LSPs, formatters, debug adapters),
+# keymap reference (docs/keymaps.html, .pdf), :Doctor.
 #
 # First run on a machine that still has the OLD history (the script isn't there yet):
 #   cd ~/.config/nvim && git fetch origin \
@@ -25,6 +26,11 @@
 #   -d, --dir DIR   config directory (default: ~/.config/nvim)
 
 set -euo pipefail
+
+# Remember how we were started: if the pull below brings a newer copy of this
+# script, the rest of the run restarts with it (bash keeps reading the old one).
+ORIG_ARGS=("$@")
+SELF_SUM="$(sha256sum <"$0" | cut -d' ' -f1)"
 
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
 ASSUME_YES=0
@@ -147,6 +153,15 @@ else
 	info "reset to $(git log -1 --format='%h %s')"
 	warn "$BACKUP contains the old password; never push it. Delete it when done:"
 	info "  git branch -D $BACKUP && git reflog expire --expire=now --all && git gc --prune=now"
+fi
+
+# Restart with the new script if the pull changed it (once).
+NEW_SELF="$CONFIG_DIR/scripts/update-config.sh"
+if [[ -z ${UPDATE_CONFIG_RESTARTED:-} && -f $NEW_SELF ]] &&
+	[[ $(sha256sum <"$NEW_SELF" | cut -d' ' -f1) != "$SELF_SUM" ]]; then
+	info "this script changed; restarting with the new version"
+	export UPDATE_CONFIG_RESTARTED=1
+	exec bash "$NEW_SELF" "${ORIG_ARGS[@]}"
 fi
 
 ###############################################################################
@@ -310,6 +325,16 @@ if command -v perl >/dev/null && ! perl -MPadWalker -e 1 2>/dev/null; then
 	else
 		info "  conda install -c conda-forge perl-padwalker   (or: cpanm PadWalker)"
 	fi
+fi
+
+###############################################################################
+bold "Keymap reference"
+# docs/keymaps.html (+ .pdf with LibreOffice), generated from this machine's
+# config and plugins; not in git, so every machine builds its own.
+if [[ -x docs/update-keymaps.sh ]]; then
+	docs/update-keymaps.sh 2>&1 | grep -E "mappings in|PDF|libreoffice|rror" | sed 's/^/   /' || true
+else
+	warn "docs/update-keymaps.sh not found"
 fi
 
 ###############################################################################

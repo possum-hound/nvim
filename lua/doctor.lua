@@ -404,7 +404,7 @@ local function keymaps(r)
 	elseif overridden == 0 then
 		r:item(OK, "no overridden keymaps")
 	end
-	r:item(INFO, "full list: nvim --headless -V1 -c 'luafile scripts/keymaps.lua'  (docs/keymaps.pdf)")
+	r:item(INFO, "full list: docs/keymaps.pdf (regenerate: docs/update-keymaps.sh)")
 end
 
 -- lua/config/*.lua modules that nothing has required (yet)

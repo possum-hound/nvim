@@ -1,7 +1,7 @@
 -- Generate a keymap reference (HTML + PDF) from the live configuration.
 --
 -- Run from the config root:
---   nvim --headless -V1 -c "luafile scripts/keymaps.lua"
+--   docs/update-keymaps.sh   (or: nvim --headless -V1 -c "luafile scripts/keymaps.lua")
 --
 -- -V1 makes Neovim record which file/line defined each Lua mapping.
 -- Output: docs/keymaps.html and, if LibreOffice is installed, docs/keymaps.pdf
