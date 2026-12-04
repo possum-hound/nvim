@@ -100,6 +100,16 @@ cmp.setup.filetype("gitcommit", {
 	}),
 })
 
+-- SQL: tables/columns from the buffer's database (vim-dadbod-completion, lua/config/dadbod.lua)
+cmp.setup.filetype({ "sql", "mysql", "plsql" }, {
+	sources = cmp.config.sources({
+		{ name = "vim-dadbod-completion" },
+		{ name = "luasnip" },
+	}, {
+		{ name = "buffer" },
+	}),
+})
+
 -- Use buffer source for `/` and `?` (if you enabled `native_menu`, this won't work anymore).
 cmp.setup.cmdline({ "/", "?" }, {
 	mapping = cmp.mapping.preset.cmdline(),

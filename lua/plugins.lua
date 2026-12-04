@@ -161,8 +161,6 @@ require("lazy").setup({
 	"tpope/vim-fugitive",
 	-- Git decorations
     --Debug adapter protocol
-    --sqls.nvim
--- PostgreSQL Host Switcher - add this to your lazy.nvim plugin config
 
 	{
 		"lewis6991/gitsigns.nvim",
@@ -415,54 +413,20 @@ config = function()
         },
     },
 
-    -- PostgreSQL Host Switcher - add this to your lazy.nvim plugin config
-
-{
-  "nanotee/sqls.nvim",
-  ft = { "sql" }, -- Load only for SQL files
-  config = function()
-    -- sqls.nvim ships lsp/sqls.lua (Nvim 0.11 vim.lsp.config); its own on_attach
-    -- creates the :Sqls* commands, so don't override on_attach here. Keymaps are
-    -- added from LspAttach instead.
-    vim.api.nvim_create_autocmd("LspAttach", {
-      group = vim.api.nvim_create_augroup("UserSqls", { clear = true }),
-      callback = function(args)
-        local client = vim.lsp.get_client_by_id(args.data.client_id)
-        if not client or client.name ~= "sqls" then
-          return
-        end
-        local opts = { noremap = true, silent = true, buffer = args.buf }
-        vim.keymap.set('n', '<leader>se', '<cmd>SqlsExecuteQuery<CR>', opts)
-        vim.keymap.set('v', '<leader>se', ':SqlsExecuteQuery<CR>', opts) -- ':' passes the visual range
-        vim.keymap.set('n', '<leader>sv', '<cmd>SqlsExecuteQueryVertical<CR>', opts)
-        vim.keymap.set('n', '<leader>sd', '<cmd>SqlsShowDatabases<CR>', opts)
-        vim.keymap.set('n', '<leader>st', '<cmd>SqlsShowTables<CR>', opts)
-        vim.keymap.set('n', '<leader>sc', '<cmd>SqlsShowConnections<CR>', opts)
-        vim.keymap.set('n', '<leader>ss', '<cmd>SqlsShowSchemas<CR>', opts)
-        vim.keymap.set('n', '<leader>sw', '<cmd>SqlsSwitchConnection<CR>', opts)
-        vim.keymap.set('n', '<C-M>',  'vip:SqlsExecuteQuery<CR>',opts)
-      end,
-    })
-
-    vim.lsp.config('sqls', {
-      settings = {
-        sqls = {
-          -- Connection strings (with passwords) live in the gitignored
-          -- lua/private/sqls_connections.lua; copy sqls_connections_example.lua to create it.
-          connections = (function()
-            local ok, conns = pcall(require, "private.sqls_connections")
-            if not ok then
-              vim.notify("sqls: no lua/private/sqls_connections.lua, no connections configured", vim.log.levels.WARN)
-              return {}
-            end
-            return conns
-          end)(),
-        },
-      },
-    })
-    vim.lsp.enable('sqls')
-  end,
-}
+	-- SQL: run queries (dadbod), browse databases (dadbod-ui), complete
+	-- tables/columns (dadbod-completion). Keymaps and connections: lua/config/dadbod.lua
+	{
+		"kristijanhusak/vim-dadbod-ui",
+		dependencies = {
+			"tpope/vim-dadbod",
+			"kristijanhusak/vim-dadbod-completion",
+		},
+		ft = { "sql", "mysql", "plsql" },
+		cmd = { "DB", "DBUI", "DBUIToggle", "DBUIAddConnection", "DBUIFindBuffer" },
+		init = function()
+			require("config.dadbod").init()
+		end,
+	},
 }, {
 	defaults = {
 		-- NVIM_DISABLE=a,b / NVIM_ONLY=a,b to start with fewer plugins (see lua/doctor.lua)

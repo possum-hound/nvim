@@ -5,7 +5,7 @@
 #   - already on the current history  -> fast-forward pull
 #   - on the pre-December-2026 history (rewritten to remove a password)
 #                                     -> back up local work, then reset to GitHub
-# then: private sqls connections file, Neovim 0.12+, plugins from lazy-lock.json,
+# then: private database connections file, Neovim 0.12+, plugins from lazy-lock.json,
 # treesitter parsers, Mason packages (LSPs, formatters, debug adapters),
 # keymap reference (docs/keymaps.html, .pdf), :Doctor.
 #
@@ -166,10 +166,12 @@ fi
 
 ###############################################################################
 bold "Private files"
-PRIVATE="lua/private/sqls_connections.lua"
-EXAMPLE="lua/private/sqls_connections_example.lua"
+PRIVATE="lua/private/db_connections.lua"
+EXAMPLE="lua/private/db_connections_example.lua"
 if [[ -f $PRIVATE ]]; then
 	info "$PRIVATE exists"
+elif [[ -f lua/private/sqls_connections.lua ]]; then
+	warn "$PRIVATE missing: SQL moved from sqls.nvim to dadbod; copy $EXAMPLE and move your connections from lua/private/sqls_connections.lua into it as URLs"
 elif [[ -f $EXAMPLE ]]; then
 	cp "$EXAMPLE" "$PRIVATE"
 	chmod 600 "$PRIVATE"

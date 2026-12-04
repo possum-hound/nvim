@@ -252,7 +252,7 @@ local function buffer_maps(file, lines, wait_for, category)
 end
 
 buffer_maps("example.py", { "x = 1" }, "pylsp", "LSP buffers (lua/lsp.lua, any file with a language server)")
-buffer_maps("example.sql", { "select 1;" }, "sqls", "SQL buffers (sqls, lua/plugins.lua)")
+buffer_maps("example.sql", { "select 1;" }, nil, "SQL buffers (dadbod, lua/config/dadbod.lua)")
 
 -- nvim-tree window
 if pcall(vim.cmd, "NvimTreeOpen " .. vim.fn.fnameescape(tmp)) then
