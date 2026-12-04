@@ -232,7 +232,7 @@ print(d['tag_name'] if a=='tag' else next((x.get('digest') or '' for x in d['ass
 		info "install manually: https://github.com/neovim/neovim/releases (automatic install needs curl and python3 or jq)"
 	fi
 fi
-for tool in git tree-sitter cc; do
+for tool in git cc; do
 	command -v "$tool" >/dev/null || warn "$tool not found (needed for plugins / treesitter parsers)"
 done
 
@@ -272,25 +272,14 @@ else
 	info "run with --update-plugins (or :Lazy sync in nvim) to update everything"
 fi
 
-bold "Treesitter parsers"
-nvim --headless -c 'lua
-	local ok, ts = pcall(require, "nvim-treesitter")
-	if not ok or not ts.update then
-		io.stdout:write("   nvim-treesitter (main branch) not available\n")
-		return
-	end
-	local before = #ts.get_installed()
-	-- config.nvim-treesitter starts installing its parser list on startup;
-	-- update() waits for installs/updates to finish
-	ts.update():wait(600000)
-	io.stdout:write(("   %d parsers installed (was %d)\n"):format(#ts.get_installed(), before))
-' +qa 2>&1 | grep -E "parsers installed|not available|rror" || true
-
 ###############################################################################
 bold "Mason packages"
 # Tools the config expects from Mason (git doesn't carry them). Only missing
 # ones are installed; :Mason updates the rest.
 MASON_PACKAGES=(
+	# compiles treesitter parsers; nvim-treesitter main needs 0.26.1+, and distro
+	# packages are older (Mason's bin dir comes first on PATH inside nvim)
+	tree-sitter-cli
 	# debug adapters (lua/config/nvim-dap.lua)
 	bash-debug-adapter perl-debug-adapter codelldb
 	# language servers (lua/lsp.lua)
@@ -326,6 +315,21 @@ if command -v perl >/dev/null && ! perl -MPadWalker -e 1 2>/dev/null; then
 		info "  conda install -c conda-forge perl-padwalker   (or: cpanm PadWalker)"
 	fi
 fi
+
+###############################################################################
+bold "Treesitter parsers"
+nvim --headless -c 'lua
+	local ok, ts = pcall(require, "nvim-treesitter")
+	if not ok or not ts.update then
+		io.stdout:write("   nvim-treesitter (main branch) not available\n")
+		return
+	end
+	local before = #ts.get_installed()
+	-- config.nvim-treesitter starts installing its parser list on startup;
+	-- update() waits for installs/updates to finish
+	ts.update():wait(600000)
+	io.stdout:write(("   %d parsers installed (was %d)\n"):format(#ts.get_installed(), before))
+' +qa 2>&1 | grep -E "parsers installed|not available|rror" || true
 
 ###############################################################################
 bold "Keymap reference"
