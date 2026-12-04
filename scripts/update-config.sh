@@ -165,9 +165,50 @@ fi
 bold "Neovim"
 command -v nvim >/dev/null || die "nvim not found on PATH"
 NVIM_VERSION="$(nvim --version | head -1)"
-info "$NVIM_VERSION"
-if nvim --headless -c 'lua io.stdout:write(vim.fn.has("nvim-0.12"))' +qa 2>/dev/null | grep -q 1; then
-	warn "Neovim >= 0.12: you can drop the nvim-treesitter commit pin in lua/plugins.lua"
+info "$NVIM_VERSION ($(command -v nvim))"
+
+# nvim-treesitter's main branch (and so this config) needs Neovim 0.12+.
+# Ubuntu's apt package is older: offer the official release tarball, installed
+# into ~/.local/opt with a ~/.local/bin/nvim symlink (no sudo; apt's nvim stays).
+nvim_is_012() { nvim --headless -c 'lua io.stdout:write(vim.fn.has("nvim-0.12"))' +qa 2>/dev/null | grep -q 1; }
+if ! nvim_is_012; then
+	warn "this config needs Neovim 0.12+ (nvim-treesitter main branch)"
+	# release metadata from GitHub's public API (no login needed); JSON via python3 or jq
+	json_get() {
+		if command -v python3 >/dev/null; then
+			python3 -c "import json,sys; d=json.load(sys.stdin); a=sys.argv[1]
+print(d['tag_name'] if a=='tag' else next((x.get('digest') or '' for x in d['assets'] if x['name']==a), ''))" "$1"
+		elif command -v jq >/dev/null; then
+			if [[ $1 == tag ]]; then jq -r .tag_name; else jq -r --arg n "$1" '.assets[] | select(.name==$n) | .digest // ""'; fi
+		else
+			return 1
+		fi
+	}
+	if command -v curl >/dev/null && { command -v python3 >/dev/null || command -v jq >/dev/null; } &&
+		confirm "Install the latest Neovim release into ~/.local?"; then
+		RELEASE_JSON="$(curl -fsSL https://api.github.com/repos/neovim/neovim/releases/latest)" || die "could not reach the GitHub API"
+		TAG="$(json_get tag <<<"$RELEASE_JSON")"
+		ASSET="nvim-linux-$(uname -m | sed 's/aarch64/arm64/').tar.gz"
+		EXPECTED="$(json_get "$ASSET" <<<"$RELEASE_JSON")"
+		[[ -n $TAG && -n $EXPECTED ]] || die "no $ASSET (with checksum) in the latest Neovim release"
+		TMP="$(mktemp -d)"
+		trap 'rm -rf "$TMP"' EXIT
+		curl -fsSL -o "$TMP/$ASSET" "https://github.com/neovim/neovim/releases/download/$TAG/$ASSET" || die "download failed"
+		ACTUAL="sha256:$(sha256sum "$TMP/$ASSET" | cut -d' ' -f1)"
+		[[ $EXPECTED == "$ACTUAL" ]] || die "checksum mismatch for $ASSET ($ACTUAL, expected $EXPECTED)"
+		mkdir -p "$HOME/.local/opt" "$HOME/.local/bin"
+		tar -xzf "$TMP/$ASSET" -C "$TMP"
+		rm -rf "$HOME/.local/opt/nvim-${TAG#v}"
+		mv "$TMP/${ASSET%.tar.gz}" "$HOME/.local/opt/nvim-${TAG#v}"
+		ln -sfn "$HOME/.local/opt/nvim-${TAG#v}/bin/nvim" "$HOME/.local/bin/nvim"
+		hash -r
+		info "installed $TAG -> ~/.local/bin/nvim"
+		[[ $(command -v nvim) == "$HOME/.local/bin/nvim" ]] || warn "~/.local/bin is not before $(dirname "$(command -v nvim)") in PATH; fix PATH or call ~/.local/bin/nvim"
+		nvim_is_012 || die "Neovim 0.12+ still not the 'nvim' on PATH"
+	else
+		warn "continuing with $NVIM_VERSION: treesitter features will not work"
+		info "install manually: https://github.com/neovim/neovim/releases (automatic install needs curl and python3 or jq)"
+	fi
 fi
 for tool in git tree-sitter cc; do
 	command -v "$tool" >/dev/null || warn "$tool not found (needed for plugins / treesitter parsers)"

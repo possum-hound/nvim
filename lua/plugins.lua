@@ -183,10 +183,9 @@ require("lazy").setup({
 	-- Treesitter-integration
 	{
 		"nvim-treesitter/nvim-treesitter",
-		-- Last commit supporting Nvim 0.11 (c82bf96f dropped it). Remove this pin after upgrading to Nvim 0.12+.
-		-- Known false positive at this commit: :checkhealth "install dir is not in runtimepath"
-		-- (compares ".../site/" with ".../site"; fixed upstream in 4916d659, after the pin).
-		commit = "90cd6580e720caedacb91fdd587b747a6e77d61f",
+		-- main branch requires Nvim 0.12+ (Ubuntu's apt package is 0.11);
+		-- scripts/update-config.sh offers to install a newer Neovim into ~/.local
+		-- (or pin commit = "90cd6580" here, the last commit supporting 0.11)
 		build = ":TSUpdate",
 		config = function()
 			require("config.nvim-treesitter")
