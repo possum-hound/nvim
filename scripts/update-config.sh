@@ -5,7 +5,8 @@
 #   - already on the current history  -> fast-forward pull
 #   - on the pre-December-2026 history (rewritten to remove a password)
 #                                     -> back up local work, then reset to GitHub
-# then: private sqls connections file, :Lazy sync, treesitter parsers, :Doctor.
+# then: private sqls connections file, Neovim 0.12+, plugins from lazy-lock.json,
+# treesitter parsers, :Doctor.
 #
 # First run on a machine that still has the OLD history (the script isn't there yet):
 #   cd ~/.config/nvim && git fetch origin \
@@ -17,8 +18,8 @@
 # Options:
 #   -y, --yes       don't ask before resetting / updating Julia
 #   --no-nvim       only update the git checkout (skip plugins, parsers, checks)
-#   --update-plugins  also update all plugins to their latest versions (:Lazy sync);
-#                   default only installs missing, removes dropped and applies pins
+#   --update-plugins  update all plugins to their latest versions (:Lazy sync);
+#                   default restores the versions in lazy-lock.json (:Lazy restore)
 #   --tests         also run tests/config_test.lua
 #   --dap-tests     also run tests/dap_test.lua (needs compilers + debug adapters)
 #   -d, --dir DIR   config directory (default: ~/.config/nvim)
@@ -218,25 +219,22 @@ strip_ansi() { sed 's/\x1b\[[0-9;]*m//g'; }
 if [[ $UPDATE_PLUGINS -eq 1 ]]; then
 	bold "Plugins (:Lazy sync: install, clean, update all)"
 	nvim --headless "+Lazy! sync" +qa 2>&1 | strip_ansi | grep -E "Finished task (install|clean|checkout)|rror" | sed 's/^/   /' || true
+	if [[ -n $(git status --porcelain lazy-lock.json) ]]; then
+		warn "plugin versions changed: test, then commit lazy-lock.json so other machines get them"
+		git --no-pager diff --stat lazy-lock.json | sed 's/^/     /'
+	fi
 else
-	# lazy-lock.json is not in git, so plugin versions aren't shared between
-	# machines; don't pull surprise updates, only make the plugin set match.
-	bold "Plugins (install missing, remove dropped, apply pins)"
-	nvim --headless "+Lazy! install" +qa 2>&1 | strip_ansi | grep -E "Finished task install|rror" | sed 's/^/   /' || true
+	# lazy-lock.json is in git: restore exactly the plugin versions it records
+	# (installs missing plugins and checks out the locked commits), then remove
+	# plugins that are no longer in the config.
+	bold "Plugins (:Lazy restore to lazy-lock.json, then clean)"
+	nvim --headless "+Lazy! restore" +qa 2>&1 | strip_ansi | grep -E "Finished task (install|checkout)|rror" | sed 's/^/   /' || true
 	nvim --headless "+Lazy! clean" +qa 2>&1 | strip_ansi | grep -E "Finished task clean|rror" | sed 's/^/   /' || true
-	# plugins pinned to a commit/tag/version (e.g. nvim-treesitter for Nvim 0.11)
-	nvim --headless -c 'lua
-		local pinned = {}
-		for _, p in ipairs(require("lazy").plugins()) do
-			if p.commit or p.tag or (p.version and p.version ~= false) then
-				table.insert(pinned, p.name)
-			end
-		end
-		if #pinned > 0 then
-			require("lazy").update({ plugins = pinned, wait = true, show = false })
-		end
-		io.stdout:write("   pinned plugins checked: " .. table.concat(pinned, ", ") .. "\n")
-	' +qa 2>&1 | strip_ansi | grep -E "pinned plugins|rror" || true
+	if [[ -n $(git status --porcelain lazy-lock.json) ]]; then
+		warn "lazy-lock.json differs from git after restore; see: git diff lazy-lock.json"
+	else
+		info "plugins match lazy-lock.json"
+	fi
 	info "run with --update-plugins (or :Lazy sync in nvim) to update everything"
 fi
 

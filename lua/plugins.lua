@@ -77,8 +77,6 @@ require("lazy").setup({
     -- "possum-hound/potion",
     --notifications manager
     "rcarriga/nvim-notify",
-    -- only loaded if something requires it (lua/config/nvim-dap-python.lua is unused)
-    { "mfussenegger/nvim-dap-python", lazy = true },
     --Debug adapter protocol (adapters + configurations for python, sh, asm, c/cpp/rust, perl)
     -- Loaded on first use of these keys or a :Dap* command, not at startup (~55ms with dap-ui).
     {
