@@ -152,7 +152,14 @@ local function switch_connection()
 	end)
 end
 
-local function set_keymaps(buf)
+-- Per buffer: keymaps, and the default connection (the first in
+-- db_connections.lua) unless the buffer already has one, e.g. a DBUI query buffer.
+-- Not g:db: dadbod-ui would list it in the sidebar as an extra connection.
+local function setup_buffer(buf)
+	local conns = vim.g.dbs or {}
+	if conns[1] and (vim.b[buf].db or "") == "" then
+		vim.b[buf].db = conns[1].url
+	end
 	local function map(mode, lhs, rhs, desc)
 		vim.keymap.set(mode, lhs, rhs, { buffer = buf, silent = true, desc = desc })
 	end
@@ -172,9 +179,6 @@ end
 function M.init()
 	local conns = load_connections()
 	vim.g.dbs = conns -- dadbod-ui's connection list: { { name = , url = }, ... }
-	if conns[1] then
-		vim.g.db = conns[1].url -- default for :DB and completion
-	end
 	vim.g.db_ui_use_nerd_fonts = 1
 	vim.g.db_ui_save_location = vim.fn.stdpath("data") .. "/db_ui"
 
@@ -183,12 +187,12 @@ function M.init()
 		group = group,
 		pattern = { "sql", "mysql", "plsql" },
 		callback = function(args)
-			set_keymaps(args.buf)
+			setup_buffer(args.buf)
 		end,
 	})
 	-- In case lazy loaded us from a SQL buffer's FileType event.
 	if vim.tbl_contains({ "sql", "mysql", "plsql" }, vim.bo.filetype) then
-		set_keymaps(0)
+		setup_buffer(vim.api.nvim_get_current_buf())
 	end
 end
 
