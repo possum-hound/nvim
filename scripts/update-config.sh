@@ -6,7 +6,7 @@
 #   - on the pre-December-2026 history (rewritten to remove a password)
 #                                     -> back up local work, then reset to GitHub
 # then: private sqls connections file, Neovim 0.12+, plugins from lazy-lock.json,
-# treesitter parsers, :Doctor.
+# treesitter parsers, Mason packages (LSPs, formatters, debug adapters), :Doctor.
 #
 # First run on a machine that still has the OLD history (the script isn't there yet):
 #   cd ~/.config/nvim && git fetch origin \
@@ -270,6 +270,47 @@ nvim --headless -c 'lua
 	ts.update():wait(600000)
 	io.stdout:write(("   %d parsers installed (was %d)\n"):format(#ts.get_installed(), before))
 ' +qa 2>&1 | grep -E "parsers installed|not available|rror" || true
+
+###############################################################################
+bold "Mason packages"
+# Tools the config expects from Mason (git doesn't carry them). Only missing
+# ones are installed; :Mason updates the rest.
+MASON_PACKAGES=(
+	# debug adapters (lua/config/nvim-dap.lua)
+	bash-debug-adapter perl-debug-adapter codelldb
+	# language servers (lua/lsp.lua)
+	python-lsp-server lua-language-server bash-language-server clangd rust-analyzer
+	# formatters / linters (lua/config/none-ls.lua)
+	black stylua clang-format asmfmt htmlbeautifier mypy
+)
+MASON_DIR="$(nvim --headless -c 'lua io.stdout:write(vim.fn.stdpath("data") .. "/mason/packages")' +qa 2>/dev/null)"
+MISSING=()
+for pkg in "${MASON_PACKAGES[@]}"; do
+	[[ -d $MASON_DIR/$pkg ]] || MISSING+=("$pkg")
+done
+if [[ ${#MISSING[@]} -eq 0 ]]; then
+	info "all ${#MASON_PACKAGES[@]} packages installed"
+else
+	info "installing: ${MISSING[*]}"
+	# headless :MasonInstall blocks until done; install one at a time so one
+	# failure (e.g. a missing npm or unzip) doesn't hide the others
+	for pkg in "${MISSING[@]}"; do
+		if nvim --headless "+MasonInstall $pkg" +qa >/dev/null 2>&1 && [[ -d $MASON_DIR/$pkg ]]; then
+			info "  $pkg installed"
+		else
+			warn "$pkg failed to install; try :MasonInstall $pkg in nvim, then :MasonLog"
+		fi
+	done
+fi
+# perl-debug-adapter needs the PadWalker module in the perl on PATH
+if command -v perl >/dev/null && ! perl -MPadWalker -e 1 2>/dev/null; then
+	warn "PadWalker missing for $(command -v perl) (Perl debugging won't start)"
+	if [[ $(command -v perl) == /usr/bin/perl ]]; then
+		info "  sudo apt install libpadwalker-perl"
+	else
+		info "  conda install -c conda-forge perl-padwalker   (or: cpanm PadWalker)"
+	fi
+fi
 
 ###############################################################################
 bold "External tools"
