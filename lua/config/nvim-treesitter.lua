@@ -4,6 +4,14 @@ local is_ok, ts = pcall(require, "nvim-treesitter")
 if not is_ok then
 	return
 end
+if not ts.install then
+	vim.notify(
+		"nvim-treesitter is the old `master` branch; this config needs `main`.\n"
+			.. "Run :Lazy restore (or scripts/update-config.sh), then restart Neovim.",
+		vim.log.levels.ERROR
+	)
+	return
+end
 
 ts.setup({
 	-- Directory to install parsers and queries to (prepended to 'runtimepath')

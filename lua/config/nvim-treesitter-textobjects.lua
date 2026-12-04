@@ -4,6 +4,14 @@ local is_ok, textobjects = pcall(require, "nvim-treesitter-textobjects")
 if not is_ok then
 	return
 end
+if not textobjects.setup then
+	vim.notify(
+		"nvim-treesitter-textobjects is the old `master` branch; this config needs `main`.\n"
+			.. "Run :Lazy restore (or scripts/update-config.sh), then restart Neovim.",
+		vim.log.levels.ERROR
+	)
+	return
+end
 
 -- The built-in python and rust ftplugins define buffer-local ]] [[ ]m [m ...
 -- maps that would shadow the ones below.

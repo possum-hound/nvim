@@ -236,9 +236,22 @@ else
 	bold "Plugins (:Lazy restore to lazy-lock.json, then clean)"
 	nvim --headless "+Lazy! restore" +qa 2>&1 | strip_ansi | grep -E "Finished task (install|checkout)|rror" | sed 's/^/   /' || true
 	nvim --headless "+Lazy! clean" +qa 2>&1 | strip_ansi | grep -E "Finished task clean|rror" | sed 's/^/   /' || true
+	# Lazy's output filter above can hide a failed checkout (e.g. "fatal: ..."),
+	# so compare every plugin's checked-out commit with the lock file directly.
+	LAZY_DIR="$(nvim --headless -c 'lua io.stdout:write(vim.fn.stdpath("data") .. "/lazy")' +qa 2>/dev/null)"
+	MISMATCH=0
+	while read -r name commit; do
+		dir="$LAZY_DIR/$name"
+		head="$(git -C "$dir" rev-parse HEAD 2>/dev/null || echo missing)"
+		if [[ $head != "$commit" ]]; then
+			MISMATCH=1
+			warn "$name is at ${head:0:8}, lazy-lock.json wants ${commit:0:8}"
+			info "  fix: rm -rf '$dir' && nvim --headless '+Lazy! restore' +qa"
+		fi
+	done < <(sed -nE 's/^ *"([^"]+)": \{.*"commit": "([0-9a-f]+)".*/\1 \2/p' lazy-lock.json)
 	if [[ -n $(git status --porcelain lazy-lock.json) ]]; then
 		warn "lazy-lock.json differs from git after restore; see: git diff lazy-lock.json"
-	else
+	elif [[ $MISMATCH -eq 0 ]]; then
 		info "plugins match lazy-lock.json"
 	fi
 	info "run with --update-plugins (or :Lazy sync in nvim) to update everything"
