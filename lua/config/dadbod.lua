@@ -43,7 +43,15 @@ end
 
 -- Per-database queries for listing databases, tables and schemas.
 local LIST = {
-	postgresql = { databases = [[\l]], tables = [[\dt *.*]], schemas = [[\dn]] },
+	postgresql = {
+		databases = [[\l]],
+		-- every schema's tables, but not the system catalogs (\dt shows only search_path)
+		tables = "select table_schema as schema, table_name as table, table_type as type"
+			.. " from information_schema.tables"
+			.. " where table_schema not in ('pg_catalog', 'information_schema')"
+			.. " order by 1, 2",
+		schemas = [[\dn]],
+	},
 	mysql = { databases = "SHOW DATABASES", tables = "SHOW TABLES", schemas = "SHOW DATABASES" },
 	sqlite = { databases = ".databases", tables = ".tables", schemas = ".databases" },
 }
@@ -188,6 +196,15 @@ function M.init()
 		pattern = { "sql", "mysql", "plsql" },
 		callback = function(args)
 			setup_buffer(args.buf)
+		end,
+	})
+	-- Results: dadbod-ui's dbout ftplugin folds each result under its header and
+	-- opens the fold before psql's output arrives, so the rows show up folded away.
+	vim.api.nvim_create_autocmd("FileType", {
+		group = group,
+		pattern = "dbout",
+		callback = function()
+			vim.opt_local.foldenable = false
 		end,
 	})
 	-- In case lazy loaded us from a SQL buffer's FileType event.
