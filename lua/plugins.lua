@@ -119,7 +119,9 @@ require("lazy").setup({
 	-- Colorscheme
 	"tanvirtin/monokai.nvim",
     -- Mypy
-    'integralist/vim-mypy',
+    -- Loaded with the first Python buffer: its startup check for `mypy` runs
+    -- before mason.setup() puts Mason's bin dir on PATH, and warns otherwise.
+    { 'integralist/vim-mypy', ft = 'python' },
 	-- Better UI
 	-- Run `:checkhealth noice` to check for common issues
 	{
